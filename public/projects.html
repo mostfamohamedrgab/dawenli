@@ -41,8 +41,8 @@
   .sbox .hero .l{font-size:12px;color:var(--mut);font-weight:700}
   .sbox .hero .v{font-size:34px;font-weight:900;line-height:1.15;color:var(--green);margin:2px 0 8px}
   .sbox .hero .v.neg{color:var(--pink)}
-  .pbar{height:7px;border-radius:99px;background:rgba(127,127,127,.15);overflow:hidden}
-  .pbar i{display:block;height:100%;border-radius:99px;background:var(--green)}
+  .gbar{height:7px;border-radius:99px;background:rgba(127,127,127,.15);overflow:hidden}
+  .gbar i{display:block;height:100%;border-radius:99px;background:var(--green)}
   .sbox .pn{font-size:11.5px;color:var(--dim);margin-top:6px}
   .sbox .pn b{color:var(--txt);font-size:12.5px}
   .sbox .pn.dr{cursor:pointer}.sbox .pn.dr:hover{color:var(--txt)}
@@ -444,7 +444,7 @@ function draw(){
       <div class="sh"><span class="t">${title}</span><span class="w">قيمة المشاريع <b class="mono">${R(x.won)}</b></span></div>
       <div class="hero"><div class="l">${P?'الربح اللي في إيدك':'ربح الفترة'}</div>
         <div class="v mono${got<0?' neg':''}">${R(got)}</div>
-        ${P?`<div class="pbar"><i style="width:${(pct*100).toFixed(1)}%"></i></div>
+        ${P?`<div class="gbar"><i style="width:${(pct*100).toFixed(1)}%"></i></div>
         <div class="pn${isTot?' dr':''}"${isTot?` onclick="kpiDetail('profit')" title="دوس تشوف ربح كل مشروع"`:''}>${pctL(pct)} من الربح المتوقع <b class="mono">${R(x.exp)}</b></div>`
         :`<div class="pn">الربح المتوقع (كله) <b class="mono">${R(x.exp)}</b></div>`}</div>
       <div class="rows">
