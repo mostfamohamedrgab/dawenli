@@ -128,11 +128,6 @@ h2 .n, .cathd .cnt, .brandhd .cnt { background: var(--paper-deep); color: var(--
   .kpi .v { font-size: 18px; }
 }
 
-/* كروت الأرقام في صفحة المشاريع (٥ كروت مدموجة: إجمالي + مباشرة + فيسبوك، + سقف الإعلانات) في سطر واحد
-   على الشاشة العريضة، وأصغر من كده بتبقى ٣×٢ (القواعد في projects.html) */
-@media (min-width: 1100px) {
-  .kpis:has(.kpi.fb) { grid-template-columns: repeat(6, minmax(0, 1fr)) !important; gap: 10px; }
-  .kpis:has(.kpi.fb) .kpi { padding: 12px 13px; }
-  .kpis:has(.kpi.fb) .kpi .l { font-size: 11.5px; }
-  .kpis:has(.kpi.fb) .kpi .v { font-size: 19px; }
-}
+/* صف الملخص في صفحة المشاريع (٣ بوكسات) — الثيم الفاتح */
+.sbox.fb { background: linear-gradient(160deg, #E6F0FE, #F7FAFF 75%); border-color: rgba(24,119,242,.38); }
+.sbox.fb .sh, .sads, .sads b { color: #1659B8; }

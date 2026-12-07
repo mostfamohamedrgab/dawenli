@@ -29,18 +29,35 @@
   .sub{color:var(--mut);font-size:13px;margin-bottom:20px}
 
   .kpis{display:grid;grid-template-columns:repeat(6,1fr);gap:10px;margin-bottom:18px}
-  /* الكارت المدموج: الإجمالي فوق، وتحته «مباشرة» و«فيسبوك» */
-  .kpi .split{margin-top:8px;padding-top:7px;border-top:1px dashed var(--line);display:grid;gap:4px}
-  .kpi .split>div{display:flex;justify-content:space-between;align-items:center;gap:6px;font-size:11.5px;color:var(--mut)}
-  .kpi .split>div>span{display:flex;align-items:center;gap:4px;min-width:0}
-  .kpi .split b{font-size:13px;font-weight:800;color:var(--txt);white-space:nowrap}
-  .kpi .split b.neg{color:var(--pink)}
-  .kpi .split .f{color:#1877F2;font-weight:700}
-  .kpi .split .f b{color:#1877F2}
-  .kpi .split .fbi{width:14px;height:14px;flex-basis:14px}
-  .kpi .split .ed{cursor:pointer;border-radius:6px}
-  .kpi .split .ed:hover{background:rgba(24,119,242,.1)}
-  .kpi .split input{width:96px;margin:0;font-size:13px;padding:1px 6px}
+  /* صف الملخص: ٣ بوكسات (الإجمالي · مباشرة · فيسبوك) في صف واحد */
+  .sumrow{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-bottom:18px}
+  .sbox{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:14px 16px;display:flex;flex-direction:column;gap:10px;min-width:0}
+  .sbox.fb{background:linear-gradient(160deg,rgba(24,119,242,.13),rgba(24,119,242,.03) 75%);border-color:rgba(24,119,242,.4)}
+  .sbox .sh{font-size:14px;font-weight:800;display:flex;align-items:center;gap:6px}
+  .sbox.fb .sh{color:#1877F2}
+  .sbox .l{font-size:11.5px;color:var(--mut);font-weight:700}
+  .sbox .s{font-size:10.5px;color:var(--dim);margin-top:1px}
+  .sbox .v.neg{color:var(--pink)!important}
+  .sbig{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .sbig .v{font-size:22px;font-weight:900;margin-top:2px}
+  .sbig .pr .v{color:var(--green)}.sbig .ex .v{color:var(--cyan)}
+  .ssm{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;padding-top:9px;border-top:1px dashed var(--line)}
+  .ssm .v{font-size:14.5px;font-weight:800;margin-top:1px}
+  .ssm .c .v{color:var(--green)}.ssm .d .v{color:var(--pink)}.ssm .f .v{color:var(--orange)}
+  .st.dr{cursor:pointer;border-radius:8px}
+  .st.dr:hover{background:rgba(127,127,127,.08)}
+  .sft{margin-top:auto;font-size:11.5px;color:var(--mut);display:flex;justify-content:space-between;padding-top:8px;border-top:1px dashed var(--line)}
+  .sft b{color:var(--txt);font-size:13px}
+  .sads{display:flex;justify-content:space-between;align-items:center;gap:6px;font-size:11.5px;color:#1877F2;font-weight:700;border-radius:8px;padding:2px 4px;margin:-2px -4px}
+  .sads span{display:flex;align-items:center;gap:4px}
+  .sads.ed{cursor:pointer}.sads.ed:hover{background:rgba(24,119,242,.1)}
+  .sads b{font-size:13px;color:#1877F2}
+  .sads input{width:110px;margin:0;font-size:13px;padding:1px 6px}
+  .sbox .fbi{width:15px;height:15px;flex-basis:15px}
+  .sbud{margin-top:auto;cursor:pointer;padding-top:8px;border-top:1px dashed rgba(24,119,242,.35)}
+  .sbud .r{display:flex;justify-content:space-between;align-items:center;font-size:12px;font-weight:800}
+  .sbud .r b{font-size:16px}
+  @media(max-width:900px){.sumrow{grid-template-columns:1fr}}
   /* كارت سقف الإعلانات: شريط بيوضّح وصلنا فين، والشرطة البيضا = حد الـ١٥٪ قبل الائتماني */
   .kpi.fbb{background:linear-gradient(160deg,rgba(52,211,153,.2),rgba(24,119,242,.06) 70%);border-color:rgba(52,211,153,.5)}
   .adbar{position:relative;height:5px;border-radius:99px;background:rgba(255,255,255,.1);margin:7px 0 2px;overflow:hidden}
@@ -400,49 +417,45 @@ function draw(){
     +(PER==='custom'?`<input type="date" value="${PFROM}" onchange="PFROM=this.value;draw()"><span class="lbl">لـ</span>
         <input type="date" value="${PTO}" onchange="PTO=this.value;draw()">`:'')+`</div>`;
 
-  // كروت مدموجة: كل كارت = الإجمالي كبير، وتحته سطر «مشاريع مباشرة» وسطر «مشاريع فيسبوك»
+  // ٣ بوكسات في صف واحد: الإجمالي · المشاريع المباشرة · مشاريع فيسبوك
+  // كل بوكس: الربح المحصّل (اللي في إيدك) + الربح المتوقع، وتحتهم المستلم والمصاريف والمتبقي
   const fb=fbStats(), F=fbSplit(), R=n=>money(Math.round(n));
-  let K;
+  let T,FB;
   if(PER==='all'){
-    K=[
-      {k:'a',l:'قيمة المشاريع',v:t.won,rows:[['مباشرة',t.won-F.won],['فيسبوك',F.won,1]],
-        s:fb.ads?'كل ١ج إعلان جاب '+(F.won/fb.ads).toFixed(1)+'ج عقود':''},
-      {k:'c',l:'المستلم',v:t.collected,kind:'collected',rows:[['مباشرة',t.collected-fb.got],['فيسبوك',fb.got,1]],
-        s:fb.n+' عميل من الإعلان'},
-      {k:'d',l:'المصاريف',v:t.spent,kind:'spent',rows:[['مشاريع وعامة',t.spent-fb.ads],['إعلانات فيسبوك',fb.ads,1,'ads']]},
-      {k:'f',l:'المتبقي على العملاء',v:Math.max(0,t.due),kind:'due',rows:[['مباشرة',t.due-F.due],['فيسبوك',F.due,1]]},
-      {k:'e',l:'صافي الربح المتوقع',v:t.profit,kind:'profit',rows:[['مباشرة',t.profit-F.profit],['فيسبوك',F.profit,1]],
-        s:'في إيدك فعلًا: '+R(t.collected-t.spent)+' (فيسبوك '+R(fb.net)+')',
-        t:'لو كل العملا دفعوا اللي عليهم — قيمة المشاريع الشغّالة ناقص المصاريف'},
-    ];
+    T={col:t.collected, sp:t.spent, due:Math.max(0,t.due), exp:t.profit, won:t.won};
+    FB={col:F.col, sp:F.sp, due:F.due, exp:F.profit, won:F.won};
   }else{
     const mv=FIN.filter(f=>f.deal_id&&inPer(f.dt));
     const inc=mv.filter(f=>f.kind==='income').reduce((s,f)=>s+fxAmt(f),0);
     const exp=mv.filter(f=>f.kind!=='income').reduce((s,f)=>s+fxAmt(f),0);
-    K=[
-      {k:'a',l:'قيمة المشاريع (كلها)',v:t.won,rows:[['مباشرة',t.won-F.won],['فيسبوك',F.won,1]]},
-      {k:'c',l:'المستلم في الفترة',v:inc,kind:'pcollected',rows:[['مباشرة',inc-fb.got],['فيسبوك',fb.got,1]]},
-      {k:'d',l:'المصاريف في الفترة',v:exp,kind:'pspent',rows:[['مشاريع وعامة',exp-fb.ads],['إعلانات فيسبوك',fb.ads,1,'ads']]},
-      {k:'f',l:'المتبقي (كله)',v:Math.max(0,t.due),kind:'due',rows:[['مباشرة',t.due-F.due],['فيسبوك',F.due,1]]},
-      {k:'e',l:'صافي الفترة',v:inc-exp,kind:'pnet',rows:[['مباشرة',inc-exp-fb.net],['فيسبوك',fb.net,1]]},
-    ];
+    T={col:inc, sp:exp, due:Math.max(0,t.due), exp:t.profit, won:t.won};
+    FB={col:fb.got, sp:fb.ads+fb.cost, due:F.due, exp:F.profit, won:F.won};
   }
-  const row=([n,v,isF,act])=>{
-    if(act==='ads'&&ADEDIT) return `<div class="f" onclick="event.stopPropagation()"><span>${FBI} ${n}</span>
-        <input id="ad-in" type="number" step="any" value="${fb.ads||''}" onkeydown="if(event.key==='Enter')saveAds();if(event.key==='Escape'){ADEDIT=false;draw();}" onblur="saveAds()"></div>`;
-    const ed=act==='ads'?` ed" title="دوس عشان تعدّل" onclick="event.stopPropagation();ADEDIT=true;draw();setTimeout(()=>{const i=document.getElementById('ad-in');i&&(i.focus(),i.select())})`:'';
-    return `<div class="${isF?'f':''}${ed}"><span>${isF?FBI+' ':''}${n}${act==='ads'?' ✏️':''}</span><b class="mono${v<0?' neg':''}">${R(v)}</b></div>`;
-  };
-  h+='<div class="kpis k6">'+K.map(c=>`<div class="kpi ${c.k}${c.kind?' drill':''}"${c.kind?` onclick="kpiDetail('${c.kind}')"`:''} title="${c.t||(c.kind?'دوس تشوف التفاصيل':'')}">
-      ${c.kind?'<span class="pen">🔎</span>':''}<div class="l">${c.l}</div><div class="v mono">${R(c.v)}</div>
-      <div class="split">${c.rows.map(row).join('')}</div>${c.s?`<div class="s">${c.s}</div>`:''}</div>`).join('')
-    +(()=>{const b=adBudget();
-        const col=b.left<0?'var(--pink)':b.inCredit?'var(--gold)':'var(--green)';
-        return `<div class="kpi fb fbb drill" onclick="adBudgetDetail()" title="دوس تشوف الحسبة كاملة">
-          <span class="pen">🔎</span><div class="l">💳 متاح للإعلانات</div>
-          <div class="v mono" style="color:${col}">${money(Math.round(b.left))}</div>
-          <div class="adbar"><i style="width:${b.pct.toFixed(1)}%;background:${col}"></i><u style="inset-inline-start:${b.capAt.toFixed(1)}%"></u></div>
-          <div class="s">صرفنا ${money(Math.round(b.spent))} من ${money(Math.round(b.ceiling))}${b.left<0?' — عدّينا السقف':b.inCredit?' — في الائتماني':''}</div></div>`;})()
+  const DIR={col:T.col-FB.col, sp:T.sp-FB.sp, due:T.due-FB.due, exp:T.exp-FB.exp, won:T.won-FB.won};
+  const P=PER==='all';
+  const dk=(kind)=>P||kind==='due'||kind==='profit'?kind:{collected:'pcollected',spent:'pspent'}[kind];
+  const st=(l,v,cls,kind,extra)=>`<div class="st ${cls||''}${kind?' dr':''}"${kind?` onclick="kpiDetail('${dk(kind)}')" title="دوس تشوف التفاصيل"`:''}>
+      <div class="l">${l}</div><div class="v mono${v<0?' neg':''}">${R(v)}</div>${extra||''}</div>`;
+  const box=(cls,title,x,isTot,foot)=>`<div class="sbox ${cls}"><div class="sh">${title}</div>
+      <div class="sbig">${st('الربح المحصّل',x.col-x.sp,'pr',isTot&&!P?'pnet':null,'<div class="s">المستلم − المصاريف</div>')}
+        ${st('الربح المتوقع'+(P?'':' (كله)'),x.exp,'ex',isTot?'profit':null,'<div class="s">لو العملا دفعوا الباقي</div>')}</div>
+      <div class="ssm">${st('المستلم',x.col,'c',isTot?'collected':null)}${st('المصاريف',x.sp,'d',isTot?'spent':null)}${st('المتبقي',x.due,'f',isTot?'due':null)}</div>
+      ${foot||''}</div>`;
+  // فيسبوك: الإعلانات (بتتعدّل) + متاح للإعلانات
+  const b=adBudget(), bc=b.left<0?'var(--pink)':b.inCredit?'var(--gold)':'var(--green)';
+  const adsLine=ADEDIT
+    ? `<div class="sads"><span>${FBI} إعلانات فيسبوك</span><input id="ad-in" type="number" step="any" value="${fb.ads||''}" onkeydown="if(event.key==='Enter')saveAds();if(event.key==='Escape'){ADEDIT=false;draw();}" onblur="saveAds()"></div>`
+    : `<div class="sads ed" title="دوس عشان تعدّل" onclick="ADEDIT=true;draw();setTimeout(()=>{const i=document.getElementById('ad-in');i&&(i.focus(),i.select())})">
+        <span>${FBI} منها إعلانات ✏️</span><b class="mono">${R(fb.ads)}</b></div>`;
+  const fbFoot=adsLine+`<div class="sbud" onclick="adBudgetDetail()" title="دوس تشوف الحسبة كاملة">
+      <div class="r"><span>💳 متاح للإعلانات</span><b class="mono" style="color:${bc}">${R(b.left)}</b></div>
+      <div class="adbar"><i style="width:${b.pct.toFixed(1)}%;background:${bc}"></i><u style="inset-inline-start:${b.capAt.toFixed(1)}%"></u></div>
+      <div class="s">صرفنا ${R(b.spent)} من ${R(b.ceiling)}${b.left<0?' — عدّينا السقف':b.inCredit?' — في الائتماني':''} · ${fb.n} عميل من الإعلان</div></div>`;
+  const wonFoot=x=>`<div class="sft">قيمة المشاريع <b class="mono">${R(x.won)}</b></div>`;
+  h+='<div class="sumrow">'
+    +box('tot','📊 الإجمالي',T,true,wonFoot(T))
+    +box('dir','🤝 المشاريع المباشرة',DIR,false,wonFoot(DIR))
+    +box('fb',FBI+' مشاريع فيسبوك',FB,false,fbFoot)
     +'</div>';
 
 
@@ -657,7 +670,12 @@ function fbStats(){
 function fbSplit(){
   const L=(D.deals||[]).filter(d=>isFb(d.source)&&LIVE.includes(d.stage));
   const S=f=>L.reduce((s,d)=>s+(+f(d)||0)*fxOf(d.currency),0);
-  return {won:S(d=>d.value), due:S(d=>d.due), profit:S(d=>d.profit)-(+((D.general||{}).ads_nonlive)||0)};
+  // المستلم والمصاريف على كل مشاريع فيسبوك اللي مش «ضاعت» (زي توزيع الإعلان في السيرفر) —
+  // مصاريف المشروع هنا شاملة نصيبه من الإعلان والمرتبات
+  const A=(D.deals||[]).filter(d=>isFb(d.source)&&d.stage!=='lost');
+  const SA=f=>A.reduce((s,d)=>s+(+f(d)||0)*fxOf(d.currency),0);
+  return {won:S(d=>d.value), due:S(d=>d.due), profit:S(d=>d.profit)-(+((D.general||{}).ads_nonlive)||0),
+    col:SA(d=>d.collected), sp:SA(d=>d.spent)};
 }
 // الرقم اللي بتكتبه = إجمالي اللي صرفته على الإعلانات. الفرق بيتسجّل على آخر حركة إعلان
 // (أو حركة جديدة لو مفيش) — عشان الدفتر يفضل مطابق للرقم.
