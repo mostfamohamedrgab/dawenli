@@ -28,7 +28,19 @@
     background:linear-gradient(100deg,#fff 20%,var(--gold) 70%,var(--orange));-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
   .sub{color:var(--mut);font-size:13px;margin-bottom:20px}
 
-  .kpis{display:grid;grid-template-columns:repeat(9,1fr);gap:10px;margin-bottom:18px}
+  .kpis{display:grid;grid-template-columns:repeat(6,1fr);gap:10px;margin-bottom:18px}
+  /* الكارت المدموج: الإجمالي فوق، وتحته «مباشرة» و«فيسبوك» */
+  .kpi .split{margin-top:8px;padding-top:7px;border-top:1px dashed var(--line);display:grid;gap:4px}
+  .kpi .split>div{display:flex;justify-content:space-between;align-items:center;gap:6px;font-size:11.5px;color:var(--mut)}
+  .kpi .split>div>span{display:flex;align-items:center;gap:4px;min-width:0}
+  .kpi .split b{font-size:13px;font-weight:800;color:var(--txt);white-space:nowrap}
+  .kpi .split b.neg{color:var(--pink)}
+  .kpi .split .f{color:#1877F2;font-weight:700}
+  .kpi .split .f b{color:#1877F2}
+  .kpi .split .fbi{width:14px;height:14px;flex-basis:14px}
+  .kpi .split .ed{cursor:pointer;border-radius:6px}
+  .kpi .split .ed:hover{background:rgba(24,119,242,.1)}
+  .kpi .split input{width:96px;margin:0;font-size:13px;padding:1px 6px}
   /* كارت سقف الإعلانات: شريط بيوضّح وصلنا فين، والشرطة البيضا = حد الـ١٥٪ قبل الائتماني */
   .kpi.fbb{background:linear-gradient(160deg,rgba(52,211,153,.2),rgba(24,119,242,.06) 70%);border-color:rgba(52,211,153,.5)}
   .adbar{position:relative;height:5px;border-radius:99px;background:rgba(255,255,255,.1);margin:7px 0 2px;overflow:hidden}
@@ -70,7 +82,7 @@
   .kpi .v{font-size:21px;font-weight:900;margin-top:3px}
   .kpi.a .v{color:var(--gold)}.kpi.b .v{color:var(--blue)}.kpi.c .v{color:var(--green)}
   .kpi.d .v{color:var(--pink)}.kpi.e .v{color:var(--cyan)}.kpi.f .v{color:var(--orange)}
-  @media(max-width:1400px){.kpis{grid-template-columns:repeat(3,1fr)}}
+  @media(max-width:1100px){.kpis{grid-template-columns:repeat(3,1fr)}}
   @media(max-width:1000px){.kpis{grid-template-columns:repeat(3,1fr)}}
   @media(max-width:560px){.kpis{grid-template-columns:repeat(2,1fr)}}
 
@@ -388,33 +400,42 @@ function draw(){
     +(PER==='custom'?`<input type="date" value="${PFROM}" onchange="PFROM=this.value;draw()"><span class="lbl">لـ</span>
         <input type="date" value="${PTO}" onchange="PTO=this.value;draw()">`:'')+`</div>`;
 
+  // كروت مدموجة: كل كارت = الإجمالي كبير، وتحته سطر «مشاريع مباشرة» وسطر «مشاريع فيسبوك»
+  const fb=fbStats(), F=fbSplit(), R=n=>money(Math.round(n));
   let K;
   if(PER==='all'){
-    K=[['c','محصّل (إجمالي المستلم)',money(t.collected),'collected'],['d','مصاريف',money(t.spent),'spent'],
-       ['e','صافي ربح',money(t.profit),'profit'],['f','متبقي',money(Math.max(0,t.due)),'due']];
+    K=[
+      {k:'a',l:'قيمة المشاريع',v:t.won,rows:[['مباشرة',t.won-F.won],['فيسبوك',F.won,1]],
+        s:fb.ads?'كل ١ج إعلان جاب '+(F.won/fb.ads).toFixed(1)+'ج عقود':''},
+      {k:'c',l:'المستلم',v:t.collected,kind:'collected',rows:[['مباشرة',t.collected-fb.got],['فيسبوك',fb.got,1]],
+        s:fb.n+' عميل من الإعلان'},
+      {k:'d',l:'المصاريف',v:t.spent,kind:'spent',rows:[['مصاريف المشاريع والعامة',t.spent-fb.ads],['إعلانات فيسبوك',fb.ads,1,'ads']]},
+      {k:'f',l:'المتبقي على العملاء',v:Math.max(0,t.due),kind:'due',rows:[['مباشرة',t.due-F.due],['فيسبوك',F.due,1]]},
+      {k:'e',l:'صافي الربح المتوقع',v:t.profit,kind:'profit',rows:[['مباشرة',t.profit-F.profit],['فيسبوك',F.profit,1]],
+        s:'في إيدك فعلًا: '+R(t.collected-t.spent)+' (فيسبوك '+R(fb.net)+')',
+        t:'لو كل العملا دفعوا اللي عليهم — قيمة المشاريع الشغّالة ناقص المصاريف'},
+    ];
   }else{
     const mv=FIN.filter(f=>f.deal_id&&inPer(f.dt));
     const inc=mv.filter(f=>f.kind==='income').reduce((s,f)=>s+fxAmt(f),0);
     const exp=mv.filter(f=>f.kind!=='income').reduce((s,f)=>s+fxAmt(f),0);
-    K=[['c','محصّل في الفترة',money(inc),'pcollected'],['d','مصاريف في الفترة',money(exp),'pspent'],
-       ['e','صافي الفترة',money(inc-exp),'pnet'],['f','متبقي (كله)',money(Math.max(0,t.due)),'due']];
+    K=[
+      {k:'a',l:'قيمة المشاريع (كلها)',v:t.won,rows:[['مباشرة',t.won-F.won],['فيسبوك',F.won,1]]},
+      {k:'c',l:'المستلم في الفترة',v:inc,kind:'pcollected',rows:[['مباشرة',inc-fb.got],['فيسبوك',fb.got,1]]},
+      {k:'d',l:'المصاريف في الفترة',v:exp,kind:'pspent',rows:[['مصاريف المشاريع والعامة',exp-fb.ads],['إعلانات فيسبوك',fb.ads,1,'ads']]},
+      {k:'f',l:'المتبقي (كله)',v:Math.max(0,t.due),kind:'due',rows:[['مباشرة',t.due-F.due],['فيسبوك',F.due,1]]},
+      {k:'e',l:'صافي الفترة',v:inc-exp,kind:'pnet',rows:[['مباشرة',inc-exp-fb.net],['فيسبوك',fb.net,1]]},
+    ];
   }
-  // فيسبوك: المصروف (قابل للتعديل) + اللي اتحصّل من عملاء الإعلان + المتوقع منهم
-  const fb=fbStats();
-  h+='<div class="kpis">'+K.map(([k,l,v,kind])=>`<div class="kpi ${k} drill" onclick="kpiDetail('${kind}')" title="دوس تشوف التفاصيل"><span class="pen">🔎</span><div class="l">${l}</div><div class="v mono">${v}</div></div>`).join('')
-    +(ADEDIT
-      ? `<div class="kpi fb"><div class="l">${FBI} إعلانات فيسبوك</div>
-          <input id="ad-in" type="number" step="any" value="${fb.ads||''}" onkeydown="if(event.key==='Enter')saveAds();if(event.key==='Escape'){ADEDIT=false;draw();}" onblur="saveAds()">
-          <div class="s">Enter للحفظ</div></div>`
-      : `<div class="kpi fb ed" onclick="ADEDIT=true;draw();setTimeout(()=>{const i=document.getElementById('ad-in');i&&(i.focus(),i.select())})" title="دوس عشان تعدّل">
-          <span class="pen">✏️</span><div class="l">${FBI} إعلانات فيسبوك</div><div class="v mono">${money(fb.ads)}</div></div>`)
-    +`<div class="kpi fb fb2"><div class="l">${FBI} المحصّل من فيسبوك</div><div class="v mono">${money(fb.got)}</div>
-        <div class="s">${fb.n} عميل من الإعلان</div></div>`
-    +`<div class="kpi fb"><div class="l">${FBI} المتوقع من فيسبوك</div><div class="v mono">${money(fb.exp)}</div>
-        <div class="s">${fb.ads?'كل ١ج إعلان = '+(fb.exp/fb.ads).toFixed(1)+'ج':'&nbsp;'}</div></div>`
-    +`<div class="kpi fb fbnet" title="المحصّل من فيسبوك − إعلانات فيسبوك − مصاريف مشاريع الإعلان"><div class="l">${FBI} إجمالي أرباح فيسبوك</div>
-        <div class="v mono" style="color:${fb.net<0?'var(--pink)':'var(--green)'}">${money(Math.round(fb.net))}</div>
-        <div class="s">بعد ${money(Math.round(fb.ads))} إعلانات${fb.cost>0?' و'+money(Math.round(fb.cost))+' مصاريف':''}</div></div>`
+  const row=([n,v,isF,act])=>{
+    if(act==='ads'&&ADEDIT) return `<div class="f" onclick="event.stopPropagation()"><span>${FBI} ${n}</span>
+        <input id="ad-in" type="number" step="any" value="${fb.ads||''}" onkeydown="if(event.key==='Enter')saveAds();if(event.key==='Escape'){ADEDIT=false;draw();}" onblur="saveAds()"></div>`;
+    const ed=act==='ads'?` ed" title="دوس عشان تعدّل" onclick="event.stopPropagation();ADEDIT=true;draw();setTimeout(()=>{const i=document.getElementById('ad-in');i&&(i.focus(),i.select())})`:'';
+    return `<div class="${isF?'f':''}${ed}"><span>${isF?FBI+' ':''}${n}${act==='ads'?' ✏️':''}</span><b class="mono${v<0?' neg':''}">${R(v)}</b></div>`;
+  };
+  h+='<div class="kpis k6">'+K.map(c=>`<div class="kpi ${c.k}${c.kind?' drill':''}"${c.kind?` onclick="kpiDetail('${c.kind}')"`:''} title="${c.t||(c.kind?'دوس تشوف التفاصيل':'')}">
+      ${c.kind?'<span class="pen">🔎</span>':''}<div class="l">${c.l}</div><div class="v mono">${R(c.v)}</div>
+      <div class="split">${c.rows.map(row).join('')}</div>${c.s?`<div class="s">${c.s}</div>`:''}</div>`).join('')
     +(()=>{const b=adBudget();
         const col=b.left<0?'var(--pink)':b.inCredit?'var(--gold)':'var(--green)';
         return `<div class="kpi fb fbb drill" onclick="adBudgetDetail()" title="دوس تشوف الحسبة كاملة">
@@ -629,6 +650,14 @@ function fbStats(){
   // إجمالي أرباح فيسبوك = اللي اتحصّل من عملاء الإعلان − اللي اتصرف على الإعلان − مصاريف مشاريعهم
   const net=got-ads-cost;
   return {ads,got,exp,cost,net,n:deals.length};
+}
+// نصيب مشاريع فيسبوك الشغّالة من إجماليات «الكل» — نفس حسبة السيرفر (totals) بالظبط.
+// ربح مشروع فيسبوك بيتخصم منه نصيبه من الإعلان، ونصيب المشاريع اللي لسه في الطريق (ads_nonlive)
+// بيتخصم من فيسبوك برضه — عشان الإعلانات كلها تتحسب على فيسبوك مش على المشاريع المباشرة.
+function fbSplit(){
+  const L=(D.deals||[]).filter(d=>isFb(d.source)&&LIVE.includes(d.stage));
+  const S=f=>L.reduce((s,d)=>s+(+f(d)||0)*fxOf(d.currency),0);
+  return {won:S(d=>d.value), due:S(d=>d.due), profit:S(d=>d.profit)-(+((D.general||{}).ads_nonlive)||0)};
 }
 // الرقم اللي بتكتبه = إجمالي اللي صرفته على الإعلانات. الفرق بيتسجّل على آخر حركة إعلان
 // (أو حركة جديدة لو مفيش) — عشان الدفتر يفضل مطابق للرقم.
