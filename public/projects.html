@@ -38,6 +38,8 @@
   .sbox.fb .sh .t{color:#1877F2}
   .sbox .sh .w{font-size:11px;color:var(--dim);white-space:nowrap}
   .sbox .sh .w b{color:var(--mut);font-size:12px}
+  .sbox .span{font-size:11.5px;color:var(--dim);margin-top:-8px}
+  .sbox .span b{color:var(--txt);font-size:12.5px}
   .sbox .hero .l{font-size:12px;color:var(--mut);font-weight:700}
   .sbox .hero .v{font-size:34px;font-weight:900;line-height:1.15;color:var(--green);margin:2px 0 8px}
   .sbox .hero .v.neg{color:var(--pink)}
@@ -290,6 +292,15 @@ function adBudget(){
     inCredit:spent>cap,pct:ceiling?Math.min(100,spent/ceiling*100):0,
     capAt:ceiling?Math.min(100,cap/ceiling*100):0};
 }
+// مدة بالعربي: «12 يوم» · «شهر» · «شهرين» · «5 شهور» · «سنة و3 شهور» — أرقام إنجليزي لأن الخط مش شايل الهندي
+function durAr(days){
+  const mo=n=>n===1?'شهر':n===2?'شهرين':n<=10?n+' شهور':n+' شهر';
+  if(days<31) return days===1?'يوم':days===2?'يومين':days<=10?days+' أيام':days+' يوم';
+  let m=Math.round(days/30.44); if(m<12) return mo(m);
+  const y=Math.floor(m/12); m=m%12;
+  const ys=y===1?'سنة':y===2?'سنتين':y+' سنين';
+  return m?ys+' و'+mo(m):ys;
+}
 const dStart=d=>d.started_at||d.deposit_at||(d.created_at||'').slice(0,10);
 function fmtD(s){ if(!s)return '—'; const [y,m,d]=s.slice(0,10).split('-'); return `${+d}/${+m}/${y}`; }
 function fmtAt(s){ if(!s)return ''; return fmtD(s)+(s.length>11?' '+s.slice(11,16):''); }
@@ -438,10 +449,27 @@ function draw(){
   // سطر: الاسم يمين والرقم شمال — كلهم بنفس اللون، والأحمر للمصاريف بس
   const ln=(l,v,o={})=>`<div class="sr${o.k?' dr':''}${o.cls?' '+o.cls:''}"${o.k?` onclick="${o.k}" title="${o.t||'دوس تشوف التفاصيل'}"`:''}>
       <span>${l}</span><b class="mono">${o.neg&&v>0?'− ':''}${R(v)}</b></div>`;
+  // المدة اللي الإجمالي ده اتعمل فيها: من أول مشروع/حركة لحد النهارده (أو حدود الفترة المختارة)
+  const spanInfo=()=>{
+    const r=perRange(), now=today();
+    let from,to;
+    if(r){ from=r[0]; to=r[1]>now?now:r[1];
+      if(from<'1900'){ const ds=(FIN||[]).filter(f=>f.deal_id&&f.dt).map(f=>f.dt.slice(0,10)).sort(); from=ds[0]; } }
+    else{ const ds=[...(FIN||[]).filter(f=>f.deal_id&&f.dt).map(f=>f.dt.slice(0,10)),
+        ...(D.deals||[]).filter(d=>d.stage!=='lost').map(dStart).filter(Boolean).map(x=>x.slice(0,10))].sort();
+      from=ds[0]; to=now; }
+    if(!from||from>to) return null;
+    const days=Math.round((Date.parse(to)-Date.parse(from))/864e5)+1;
+    return {from,to,days,dur:durAr(days)};
+  };
+  const spanLine=()=>{const x=spanInfo(); if(!x) return '';
+    const m=x.days/30.44;
+    return `<div class="span">📅 من ${fmtD(x.from)} لحد ${x.to===today()?'النهارده':fmtD(x.to)}`
+      +(m>=1.5&&PER==='all'?` · متوسط الربح في الشهر <b class="mono">${R((T.col-T.sp)/m)}</b>`:'')+`</div>`;};
   const box=(cls,title,x,isTot,extra)=>{
     const got=x.col-x.sp, pct=x.exp>0?Math.max(0,Math.min(1,got/x.exp)):0;
     return `<div class="sbox ${cls}">
-      <div class="sh"><span class="t">${title}</span><span class="w">قيمة المشاريع <b class="mono">${R(x.won)}</b></span></div>
+      <div class="sh"><span class="t">${title}</span><span class="w">قيمة المشاريع <b class="mono">${R(x.won)}</b></span></div>${isTot?spanLine():''}
       <div class="hero"><div class="l">${P?'الربح اللي في إيدك':'ربح الفترة'}</div>
         <div class="v mono${got<0?' neg':''}">${R(got)}</div>
         ${P?`<div class="gbar"><i style="width:${(pct*100).toFixed(1)}%"></i></div>
@@ -465,7 +493,7 @@ function draw(){
       <div class="adbar"><i style="width:${b.pct.toFixed(1)}%;background:${bc}"></i><u style="inset-inline-start:${b.capAt.toFixed(1)}%"></u></div>
       <div class="pn">صرفنا ${R(b.spent)} من ${R(b.ceiling)}${b.left<0?' — عدّينا السقف':b.inCredit?' — في الائتماني':''} · ${fb.n} عميل من الإعلان</div></div>`;
   h+='<div class="sumrow">'
-    +box('tot','الإجمالي',T,true)
+    +box('tot','الإجمالي'+(spanInfo()?' خلال '+spanInfo().dur:''),T,true)
     +box('dir','المشاريع المباشرة',DIR,false)
     +box('fb',FBI+' مشاريع فيسبوك',FB,false,fbSp)
     +'</div>';
