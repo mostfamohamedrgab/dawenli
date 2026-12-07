@@ -29,34 +29,35 @@
   .sub{color:var(--mut);font-size:13px;margin-bottom:20px}
 
   .kpis{display:grid;grid-template-columns:repeat(6,1fr);gap:10px;margin-bottom:18px}
-  /* صف الملخص: ٣ بوكسات (الإجمالي · مباشرة · فيسبوك) في صف واحد */
-  .sumrow{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-bottom:18px}
-  .sbox{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:14px 16px;display:flex;flex-direction:column;gap:10px;min-width:0}
-  .sbox.fb{background:linear-gradient(160deg,rgba(24,119,242,.13),rgba(24,119,242,.03) 75%);border-color:rgba(24,119,242,.4)}
-  .sbox .sh{font-size:14px;font-weight:800;display:flex;align-items:center;gap:6px}
-  .sbox.fb .sh{color:#1877F2}
-  .sbox .l{font-size:11.5px;color:var(--mut);font-weight:700}
-  .sbox .s{font-size:10.5px;color:var(--dim);margin-top:1px}
-  .sbox .v.neg{color:var(--pink)!important}
-  .sbig{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-  .sbig .v{font-size:22px;font-weight:900;margin-top:2px}
-  .sbig .pr .v{color:var(--green)}.sbig .ex .v{color:var(--cyan)}
-  .ssm{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;padding-top:9px;border-top:1px dashed var(--line)}
-  .ssm .v{font-size:14.5px;font-weight:800;margin-top:1px}
-  .ssm .c .v{color:var(--green)}.ssm .d .v{color:var(--pink)}.ssm .f .v{color:var(--orange)}
-  .st.dr{cursor:pointer;border-radius:8px}
-  .st.dr:hover{background:rgba(127,127,127,.08)}
-  .sft{margin-top:auto;font-size:11.5px;color:var(--mut);display:flex;justify-content:space-between;padding-top:8px;border-top:1px dashed var(--line)}
-  .sft b{color:var(--txt);font-size:13px}
-  .sads{display:flex;justify-content:space-between;align-items:center;gap:6px;font-size:11.5px;color:#1877F2;font-weight:700;border-radius:8px;padding:2px 4px;margin:-2px -4px}
-  .sads span{display:flex;align-items:center;gap:4px}
-  .sads.ed{cursor:pointer}.sads.ed:hover{background:rgba(24,119,242,.1)}
-  .sads b{font-size:13px;color:#1877F2}
-  .sads input{width:110px;margin:0;font-size:13px;padding:1px 6px}
-  .sbox .fbi{width:15px;height:15px;flex-basis:15px}
-  .sbud{margin-top:auto;cursor:pointer;padding-top:8px;border-top:1px dashed rgba(24,119,242,.35)}
-  .sbud .r{display:flex;justify-content:space-between;align-items:center;font-size:12px;font-weight:800}
-  .sbud .r b{font-size:16px}
+  /* صف الملخص: ٣ بوكسات (الإجمالي · مباشرة · فيسبوك) — رقم كبير واحد، وتحته سطور مرصوصة */
+  .sumrow{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-bottom:20px}
+  .sbox{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:16px 18px;display:flex;flex-direction:column;gap:14px;min-width:0}
+  .sbox.fb{background:linear-gradient(170deg,rgba(24,119,242,.12),rgba(24,119,242,.02) 60%);border-color:rgba(24,119,242,.4)}
+  .sbox .sh{display:flex;justify-content:space-between;align-items:center;gap:8px}
+  .sbox .sh .t{font-size:15px;font-weight:900;display:flex;align-items:center;gap:6px}
+  .sbox.fb .sh .t{color:#1877F2}
+  .sbox .sh .w{font-size:11px;color:var(--dim);white-space:nowrap}
+  .sbox .sh .w b{color:var(--mut);font-size:12px}
+  .sbox .hero .l{font-size:12px;color:var(--mut);font-weight:700}
+  .sbox .hero .v{font-size:34px;font-weight:900;line-height:1.15;color:var(--green);margin:2px 0 8px}
+  .sbox .hero .v.neg{color:var(--pink)}
+  .pbar{height:7px;border-radius:99px;background:rgba(127,127,127,.15);overflow:hidden}
+  .pbar i{display:block;height:100%;border-radius:99px;background:var(--green)}
+  .sbox .pn{font-size:11.5px;color:var(--dim);margin-top:6px}
+  .sbox .pn b{color:var(--txt);font-size:12.5px}
+  .sbox .pn.dr{cursor:pointer}.sbox .pn.dr:hover{color:var(--txt)}
+  .sbox .rows{display:flex;flex-direction:column}
+  .sr{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 2px;border-top:1px solid var(--line);font-size:13px;color:var(--mut)}
+  .sr span{display:flex;align-items:center;gap:5px}
+  .sr b{font-size:15.5px;font-weight:800;color:var(--txt);white-space:nowrap}
+  .sr.m b{color:var(--pink)}
+  .sr.dr{cursor:pointer}.sr.dr:hover{background:rgba(127,127,127,.07)}
+  .sr .pen2{font-style:normal;font-size:11px;opacity:.6}
+  .sr input{width:120px;margin:0;font-size:14px;padding:2px 7px}
+  .sbox .fbi{width:16px;height:16px;flex-basis:16px}
+  .sbud{margin-top:auto;cursor:pointer;padding-top:2px}
+  .sbud .sr{border-top:1px dashed rgba(24,119,242,.4);color:var(--txt);font-weight:800}
+  .sbud .adbar{margin-top:2px}
   @media(max-width:900px){.sumrow{grid-template-columns:1fr}}
   /* كارت سقف الإعلانات: شريط بيوضّح وصلنا فين، والشرطة البيضا = حد الـ١٥٪ قبل الائتماني */
   .kpi.fbb{background:linear-gradient(160deg,rgba(52,211,153,.2),rgba(24,119,242,.06) 70%);border-color:rgba(52,211,153,.5)}
@@ -433,29 +434,40 @@ function draw(){
   }
   const DIR={col:T.col-FB.col, sp:T.sp-FB.sp, due:T.due-FB.due, exp:T.exp-FB.exp, won:T.won-FB.won};
   const P=PER==='all';
-  const dk=(kind)=>P||kind==='due'||kind==='profit'?kind:{collected:'pcollected',spent:'pspent'}[kind];
-  const st=(l,v,cls,kind,extra)=>`<div class="st ${cls||''}${kind?' dr':''}"${kind?` onclick="kpiDetail('${dk(kind)}')" title="دوس تشوف التفاصيل"`:''}>
-      <div class="l">${l}</div><div class="v mono${v<0?' neg':''}">${R(v)}</div>${extra||''}</div>`;
-  const box=(cls,title,x,isTot,foot)=>`<div class="sbox ${cls}"><div class="sh">${title}</div>
-      <div class="sbig">${st('الربح المحصّل',x.col-x.sp,'pr',isTot&&!P?'pnet':null,'<div class="s">المستلم − المصاريف</div>')}
-        ${st('الربح المتوقع'+(P?'':' (كله)'),x.exp,'ex',isTot?'profit':null,'<div class="s">لو العملا دفعوا الباقي</div>')}</div>
-      <div class="ssm">${st('المستلم',x.col,'c',isTot?'collected':null)}${st('المصاريف',x.sp,'d',isTot?'spent':null)}${st('المتبقي',x.due,'f',isTot?'due':null)}</div>
-      ${foot||''}</div>`;
-  // فيسبوك: الإعلانات (بتتعدّل) + متاح للإعلانات
+  const dk=k=>P||k==='due'?k:{collected:'pcollected',spent:'pspent'}[k];
+  // سطر: الاسم يمين والرقم شمال — كلهم بنفس اللون، والأحمر للمصاريف بس
+  const ln=(l,v,o={})=>`<div class="sr${o.k?' dr':''}${o.cls?' '+o.cls:''}"${o.k?` onclick="${o.k}" title="${o.t||'دوس تشوف التفاصيل'}"`:''}>
+      <span>${l}</span><b class="mono">${o.neg&&v>0?'− ':''}${R(v)}</b></div>`;
+  const box=(cls,title,x,isTot,extra)=>{
+    const got=x.col-x.sp, pct=x.exp>0?Math.max(0,Math.min(1,got/x.exp)):0;
+    return `<div class="sbox ${cls}">
+      <div class="sh"><span class="t">${title}</span><span class="w">قيمة المشاريع <b class="mono">${R(x.won)}</b></span></div>
+      <div class="hero"><div class="l">${P?'الربح اللي في إيدك':'ربح الفترة'}</div>
+        <div class="v mono${got<0?' neg':''}">${R(got)}</div>
+        ${P?`<div class="pbar"><i style="width:${(pct*100).toFixed(1)}%"></i></div>
+        <div class="pn${isTot?' dr':''}"${isTot?` onclick="kpiDetail('profit')" title="دوس تشوف ربح كل مشروع"`:''}>${pctL(pct)} من الربح المتوقع <b class="mono">${R(x.exp)}</b></div>`
+        :`<div class="pn">الربح المتوقع (كله) <b class="mono">${R(x.exp)}</b></div>`}</div>
+      <div class="rows">
+        ${ln(P?'المستلم':'المستلم في الفترة',x.col,{k:isTot?`kpiDetail('${dk('collected')}')`:''})}
+        ${extra?extra:ln(P?'المصاريف':'المصاريف في الفترة',x.sp,{neg:1,cls:'m',k:isTot?`kpiDetail('${dk('spent')}')`:''})}
+        ${ln('المتبقي على العملا',x.due,{cls:'du',k:isTot?`kpiDetail('due')`:''})}
+      </div>${cls==='fb'?fbFoot:''}</div>`;
+  };
+  // فيسبوك: المصاريف = إعلانات (بتتعدّل) + أي مصاريف تانية على مشاريع الإعلان
+  const other=FB.sp-fb.ads;
+  const fbSp=(ADEDIT
+      ? `<div class="sr m ed"><span>${FBI} إعلانات فيسبوك</span><input id="ad-in" type="number" step="any" value="${fb.ads||''}" onkeydown="if(event.key==='Enter')saveAds();if(event.key==='Escape'){ADEDIT=false;draw();}" onblur="saveAds()"></div>`
+      : ln(`إعلانات فيسبوك <i class="pen2">✏️</i>`,fb.ads,{neg:1,cls:'m',k:`ADEDIT=true;draw();setTimeout(()=>{const i=document.getElementById('ad-in');i&&(i.focus(),i.select())})`,t:'دوس عشان تعدّل'}))
+    +(other>0.5?ln('مصاريف تانية على المشاريع',other,{neg:1,cls:'m'}):'');
   const b=adBudget(), bc=b.left<0?'var(--pink)':b.inCredit?'var(--gold)':'var(--green)';
-  const adsLine=ADEDIT
-    ? `<div class="sads"><span>${FBI} إعلانات فيسبوك</span><input id="ad-in" type="number" step="any" value="${fb.ads||''}" onkeydown="if(event.key==='Enter')saveAds();if(event.key==='Escape'){ADEDIT=false;draw();}" onblur="saveAds()"></div>`
-    : `<div class="sads ed" title="دوس عشان تعدّل" onclick="ADEDIT=true;draw();setTimeout(()=>{const i=document.getElementById('ad-in');i&&(i.focus(),i.select())})">
-        <span>${FBI} منها إعلانات ✏️</span><b class="mono">${R(fb.ads)}</b></div>`;
-  const fbFoot=adsLine+`<div class="sbud" onclick="adBudgetDetail()" title="دوس تشوف الحسبة كاملة">
-      <div class="r"><span>💳 متاح للإعلانات</span><b class="mono" style="color:${bc}">${R(b.left)}</b></div>
+  const fbFoot=`<div class="sbud" onclick="adBudgetDetail()" title="دوس تشوف الحسبة كاملة">
+      <div class="sr"><span>💳 متاح للإعلانات</span><b class="mono" style="color:${bc}">${R(b.left)}</b></div>
       <div class="adbar"><i style="width:${b.pct.toFixed(1)}%;background:${bc}"></i><u style="inset-inline-start:${b.capAt.toFixed(1)}%"></u></div>
-      <div class="s">صرفنا ${R(b.spent)} من ${R(b.ceiling)}${b.left<0?' — عدّينا السقف':b.inCredit?' — في الائتماني':''} · ${fb.n} عميل من الإعلان</div></div>`;
-  const wonFoot=x=>`<div class="sft">قيمة المشاريع <b class="mono">${R(x.won)}</b></div>`;
+      <div class="pn">صرفنا ${R(b.spent)} من ${R(b.ceiling)}${b.left<0?' — عدّينا السقف':b.inCredit?' — في الائتماني':''} · ${fb.n} عميل من الإعلان</div></div>`;
   h+='<div class="sumrow">'
-    +box('tot','📊 الإجمالي',T,true,wonFoot(T))
-    +box('dir','🤝 المشاريع المباشرة',DIR,false,wonFoot(DIR))
-    +box('fb',FBI+' مشاريع فيسبوك',FB,false,fbFoot)
+    +box('tot','الإجمالي',T,true)
+    +box('dir','المشاريع المباشرة',DIR,false)
+    +box('fb',FBI+' مشاريع فيسبوك',FB,false,fbSp)
     +'</div>';
 
 

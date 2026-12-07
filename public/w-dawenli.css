@@ -129,5 +129,5 @@ h2 .n, .cathd .cnt, .brandhd .cnt { background: var(--paper-deep); color: var(--
 }
 
 /* صف الملخص في صفحة المشاريع (٣ بوكسات) — الثيم الفاتح */
-.sbox.fb { background: linear-gradient(160deg, #E6F0FE, #F7FAFF 75%); border-color: rgba(24,119,242,.38); }
-.sbox.fb .sh, .sads, .sads b { color: #1659B8; }
+.sbox.fb { background: linear-gradient(170deg, #E6F0FE, #FBFDFF 60%); border-color: rgba(24,119,242,.38); }
+.sbox.fb .sh .t { color: #1659B8; }
