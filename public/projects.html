@@ -409,7 +409,7 @@ function draw(){
         s:fb.ads?'كل ١ج إعلان جاب '+(F.won/fb.ads).toFixed(1)+'ج عقود':''},
       {k:'c',l:'المستلم',v:t.collected,kind:'collected',rows:[['مباشرة',t.collected-fb.got],['فيسبوك',fb.got,1]],
         s:fb.n+' عميل من الإعلان'},
-      {k:'d',l:'المصاريف',v:t.spent,kind:'spent',rows:[['مصاريف المشاريع والعامة',t.spent-fb.ads],['إعلانات فيسبوك',fb.ads,1,'ads']]},
+      {k:'d',l:'المصاريف',v:t.spent,kind:'spent',rows:[['مشاريع وعامة',t.spent-fb.ads],['إعلانات فيسبوك',fb.ads,1,'ads']]},
       {k:'f',l:'المتبقي على العملاء',v:Math.max(0,t.due),kind:'due',rows:[['مباشرة',t.due-F.due],['فيسبوك',F.due,1]]},
       {k:'e',l:'صافي الربح المتوقع',v:t.profit,kind:'profit',rows:[['مباشرة',t.profit-F.profit],['فيسبوك',F.profit,1]],
         s:'في إيدك فعلًا: '+R(t.collected-t.spent)+' (فيسبوك '+R(fb.net)+')',
@@ -422,7 +422,7 @@ function draw(){
     K=[
       {k:'a',l:'قيمة المشاريع (كلها)',v:t.won,rows:[['مباشرة',t.won-F.won],['فيسبوك',F.won,1]]},
       {k:'c',l:'المستلم في الفترة',v:inc,kind:'pcollected',rows:[['مباشرة',inc-fb.got],['فيسبوك',fb.got,1]]},
-      {k:'d',l:'المصاريف في الفترة',v:exp,kind:'pspent',rows:[['مصاريف المشاريع والعامة',exp-fb.ads],['إعلانات فيسبوك',fb.ads,1,'ads']]},
+      {k:'d',l:'المصاريف في الفترة',v:exp,kind:'pspent',rows:[['مشاريع وعامة',exp-fb.ads],['إعلانات فيسبوك',fb.ads,1,'ads']]},
       {k:'f',l:'المتبقي (كله)',v:Math.max(0,t.due),kind:'due',rows:[['مباشرة',t.due-F.due],['فيسبوك',F.due,1]]},
       {k:'e',l:'صافي الفترة',v:inc-exp,kind:'pnet',rows:[['مباشرة',inc-exp-fb.net],['فيسبوك',fb.net,1]]},
     ];
