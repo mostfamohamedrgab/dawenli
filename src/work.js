@@ -325,13 +325,13 @@ export function activeProjects(userId) {
   const clients = Object.fromEntries(db.prepare(`SELECT id, name FROM work_clients WHERE user_id = ?`).all(userId).map((c) => [c.id, c.name]));
   const s = workSummary(userId);
   return s.projects
-    .filter((p) => p.stage !== "lost" && !p.archived)
+    .filter((p) => p.stage !== "lost") // المؤرشف و«تم» يتربط عليهم عادي
     .map((p) => ({
       id: p.id, title: p.title, client: clients[p.client_id] || "", stage: p.stage, currency: p.currency || "EGP",
       value: Number(p.value) || 0, collected: p.collected, monthly: p.billing === "monthly" ? Number(p.monthly) || 0 : 0,
       team: String(p.team || "").slice(0, 120),
       team_auto: String(p.team || "").split(/[،,]/).map((x) => x.trim()).filter((x) => x && auto.has(nz(x))).join("، "),
-      note: String(p.note || "").slice(0, 80), machine: !!p.machine,
+      note: [p.done_at ? "✅ تم (خلص)" : p.archived ? "📦 مؤرشف" : "", String(p.note || "").slice(0, 80)].filter(Boolean).join(" · "), machine: !!p.machine,
     }));
 }
 // الرعايات اللي لسه مفتوحة (للـ agent: يربط الدفعة بيها)

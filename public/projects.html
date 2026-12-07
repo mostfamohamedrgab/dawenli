@@ -94,6 +94,18 @@
   .dt td.num{text-align:left;white-space:nowrap;font-weight:700}
   .dt td.ttl{font-weight:700}
   .dt .s{font-size:10.5px;color:var(--dim);margin-top:1px}
+  .dt tr.dr{cursor:pointer}
+  .dt tr.dr:hover td{background:rgba(99,102,241,.07)}
+  .dt tr.dr td.ttl:after{content:' ‹';color:var(--dim);font-weight:400}
+  .psum{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin:12px 0 4px}
+  .psum div{border:1px solid var(--line);border-radius:12px;padding:8px 9px;text-align:center}
+  .psum span{display:block;font-size:10.5px;color:var(--dim);margin-bottom:3px}
+  .psum b{font-size:13px}
+  @media(max-width:600px){.psum{grid-template-columns:repeat(2,1fr)}}
+  .psh{font-weight:800;font-size:13.5px;margin:14px 0 4px}
+  .psh small{color:var(--dim);font-weight:600;font-size:11px}
+  .lnk{cursor:pointer;text-decoration:underline;color:var(--blue)}
+  .md{max-height:92vh;overflow:auto}
   .dt tr.dtsum td{border-top:2px solid var(--line);border-bottom:none;font-weight:900;font-size:14.5px;padding-top:9px}
   .kpi input{width:100%;box-sizing:border-box;background:var(--card2);border:1px solid var(--blue);border-radius:8px;color:var(--txt);font:900 19px 'JetBrains Mono',monospace;padding:3px 7px;margin-top:3px}
   .kpi .s{font-size:10.5px;color:var(--dim);margin-top:2px}
@@ -322,62 +334,153 @@ function egp(n,cur,neg){ const c=(cur||'EGP').toUpperCase(); const v=(+n||0)*fxO
 function fxAmt(f){ const d=(D.deals||[]).find(x=>x.id===f.deal_id); return (+f.amount||0)*fxOf(d&&d.currency); }
 function _fxNote(curs){ const o=[...new Set(curs.filter(c=>c&&c!=='EGP'))];
   return o.length? ` <span class="s" style="display:inline">(بالجنيه — ${o.map(c=>c+' بسعر '+fxOf(c)).join('، ')})</span>`:''; }
-function _kRow(name,sub,amount,cur,neg){
-  return `<tr><td class="ttl">${esc(name||'—')}${sub?`<div class="s">${esc(sub)}</div>`:''}</td>`
+function _kRow(name,sub,amount,cur,neg,click){
+  return `<tr${click?` class="dr" onclick="${click}" title="دوس تشوف التفاصيل"`:''}><td class="ttl">${esc(name||'—')}${sub?`<div class="s">${esc(sub)}</div>`:''}</td>`
     +`<td class="num mono"${neg?' style="color:var(--pink)"':''}>${egp(amount,cur,neg)}</td></tr>`;
 }
 function _kTable(rows,tl,tot){
   return `<div class="dtw"><table class="dt"><tbody>${rows||'<tr><td class="zero">مفيش بيانات</td><td></td></tr>'}`
     +`<tr class="dtsum"><td class="ttl">${tl}</td><td class="num mono">${money(tot)}</td></tr></tbody></table></div>`;
 }
-function kpiDetail(kind){
-  const DS=D.deals||[]; let title='',rows='',tot=0,tl='الإجمالي'; const curs=[];
-  const R=(n,s,a,c,neg)=>{curs.push(c||'EGP');return _kRow(n,s,a,c,neg);};
+// ===== التفاصيل: كل سطر في البوكسات بيفتح اللي مكوّنه، وكل مشروع بيفتح ملخصه =====
+// sc: '' الإجمالي · 'dir' المباشرة · 'fb' فيسبوك — نفس تقسيم البوكسات بالظبط
+let _BX={}, _LAST=null, _BACKFN=null;
+const _SCN={'':'',dir:' — المشاريع المباشرة',fb:' — مشاريع فيسبوك'};
+const _fbD=d=>isFb(d.source)&&d.stage!=='lost';
+const _inSc=(d,sc)=>!sc||(sc==='fb'?_fbD(d):!_fbD(d));
+function _fSc(f,sc){ // الحركة دي تبع أنهي بوكس
+  if(!sc) return true;
+  const d=(D.deals||[]).find(x=>x.id===f.deal_id);
+  const fb=f.deal_id===GEN?isAd(f):!!d&&_fbD(d);
+  return sc==='fb'?fb:!fb;
+}
+const _dSub=d=>[d.client_name||'',d.done_at?'✅ تم':+d.archived?'📦 مؤرشف':''].filter(Boolean).join(' · ');
+const _nameF=f=>{ if(f.deal_id===GEN) return 'عام'+(f.category?' · '+f.category:'');
+  const d=(D.deals||[]).find(x=>x.id===f.deal_id); return d?d.title:'—'; };
+function _goBack(){ const f=_BACKFN; _BACKFN=null; f?f():closeMd(); }
+const _okBtn=`<button class="btn o" onclick="closeMd()">تمام</button>`;
+function _diffRow(tot,sum,why){ const x=tot-sum; return Math.abs(x)>1?_kRow('تسويات',why,Math.abs(x),'EGP',x<0):''; }
+
+function kpiDetail(kind,sc){
+  sc=sc||''; _LAST=()=>kpiDetail(kind,sc);
+  const B=_BX[sc]||{}, DS=(D.deals||[]).filter(d=>_inSc(d,sc));
+  let title='',rows='',tot=0,sum=0,tl='الإجمالي'; const curs=[];
+  const R=(d,a,neg,sub)=>{curs.push(d.currency||'EGP'); sum+=(+a||0)*fxOf(d.currency)*(neg?-1:1);
+    return _kRow(d.title,sub||_dSub(d),Math.abs(+a||0),d.currency,neg,`projSum('${d.id}')`);};
+  const G=(n,s,a,neg,click)=>{sum+=(+a||0)*(neg?-1:1); return _kRow(n,s,a,'EGP',neg,click);};
   if(kind==='collected'){
-    title='💰 محصّل — المشاريع اللي دفعت';
-    DS.filter(d=>+d.collected>0).sort((a,b)=>b.collected-a.collected)
-      .forEach(d=>rows+=R(d.title,d.client_name,d.collected,d.currency));
-    tot=D.totals.collected;
+    title='💰 المستلم — من كل مشروع';
+    DS.filter(d=>+d.collected>0).sort((a,b)=>b.collected*fxOf(b.currency)-a.collected*fxOf(a.currency))
+      .forEach(d=>rows+=R(d,d.collected));
+    tot=B.col;
   }else if(kind==='due'){
-    title='⏳ متبقي على العملاء — لكل مشروع شغّال';
-    DS.filter(d=>LIVE_ST.includes(d.stage)&&+d.due>0).sort((a,b)=>b.due-a.due)
-      .forEach(d=>rows+=R(d.title,d.client_name,d.due,d.currency));
-    tot=D.totals.due;
+    title='⏳ المتبقي على العملا';
+    DS.filter(d=>LIVE_ST.includes(d.stage)&&+d.due>0).sort((a,b)=>b.due*fxOf(b.currency)-a.due*fxOf(a.currency))
+      .forEach(d=>rows+=R(d,d.due));
+    tot=B.due;
   }else if(kind==='profit'){
-    title='📈 صافي ربح — ربح كل مشروع شغّال';
-    DS.filter(d=>LIVE_ST.includes(d.stage)).sort((a,b)=>b.profit-a.profit)
-      .forEach(d=>rows+=R(d.title,d.client_name,d.profit,d.currency,+d.profit<0));
-    const g=(D.general&&D.general.total)||0;
-    if(g)rows+=_kRow('مصاريف عامة','مش تبع مشروع',g,'EGP',true);
-    const anl=(D.general&&D.general.ads_nonlive)||0;
-    if(anl)rows+=_kRow('إعلانات على مشاريع لسه في الطريق','نصيبهم من إعلانات فيسبوك',anl,'EGP',true);
-    tot=D.totals.profit;
+    title='📈 الربح المتوقع — ربح كل مشروع';
+    DS.filter(d=>LIVE_ST.includes(d.stage)).sort((a,b)=>b.profit*fxOf(b.currency)-a.profit*fxOf(a.currency))
+      .forEach(d=>rows+=R(d,d.profit,+d.profit<0));
+    const g=(D.general&&D.general.total)||0, anl=(D.general&&D.general.ads_nonlive)||0;
+    if(g&&sc!=='fb') rows+=G('🧾 مصاريف عامة','مش تبع مشروع — دوس تشوفها',g,true,`genCat('')`);
+    if(anl&&sc!=='dir') rows+=G('📘 إعلانات على مشاريع لسه في الطريق','نصيبهم من إعلانات فيسبوك',anl,true,`adsDetail()`);
+    tot=B.exp; rows+=_diffRow(tot,sum,'مرتبات متوزّعة على أكتر من مشروع');
   }else if(kind==='spent'){
-    title='🧾 مصاريف — مشاريع + عامة';
-    DS.filter(d=>+d.spent>0).sort((a,b)=>b.spent-a.spent)
-      .forEach(d=>rows+=R(d.title,d.client_name,d.spent,d.currency));
-    const bc=(D.general&&D.general.by_cat)||{};
-    Object.keys(bc).sort((a,b)=>bc[b]-bc[a]).forEach(k=>rows+=_kRow('عام · '+k,'مصروف عام',bc[k],'EGP'));
-    tot=D.totals.spent;
-  }else{ // فترة: pcollected / pspent / pnet — من سجل الدفعات في الفترة
-    const mv=FIN.filter(f=>f.deal_id&&inPer(f.dt));
-    const nm=f=>{ if(f.deal_id==='general')return ['عام'+(f.category?' · '+f.category:''),'مصروف عام','EGP'];
-      const d=DS.find(x=>x.id===f.deal_id); return d?[d.title,d.client_name||'',d.currency]:[f.deal_id,'','']; };
-    if(kind==='pnet'){
-      title='📊 صافي الفترة = محصّل − مصاريف'; tl='صافي الفترة';
-      const inc=mv.filter(f=>f.kind==='income').reduce((s,f)=>s+fxAmt(f),0);
-      const exp=mv.filter(f=>f.kind!=='income').reduce((s,f)=>s+fxAmt(f),0);
-      rows=_kRow('محصّل في الفترة','',inc,'EGP')+_kRow('مصاريف في الفترة','',exp,'EGP',true);
-      tot=inc-exp;
-    }else{
-      const inc=kind==='pcollected'; title=inc?'💰 محصّل في الفترة':'🧾 مصاريف في الفترة';
-      const sel=mv.filter(f=>inc?f.kind==='income':f.kind!=='income').sort((a,b)=>(+b.amount||0)-(+a.amount||0));
-      sel.forEach(f=>{const[t,c,cu]=nm(f);rows+=R(t+(f.note?' · '+f.note:''),(c?c+' · ':'')+fmtD(f.dt),f.amount,cu);});
-      tot=sel.reduce((s,f)=>s+fxAmt(f),0);
-    }
+    title='🧾 المصاريف';
+    DS.filter(d=>+d.spent>0).sort((a,b)=>b.spent*fxOf(b.currency)-a.spent*fxOf(a.currency))
+      .forEach(d=>rows+=R(d,d.spent,false,[_dSub(d),+d.ad_share>0?'منها '+money(d.ad_share)+'ج إعلانات':''].filter(Boolean).join(' · ')));
+    if(sc!=='fb'){ const bc=(D.general&&D.general.by_cat)||{};
+      Object.keys(bc).sort((a,b)=>bc[b]-bc[a]).forEach(k=>rows+=G('🧾 عام · '+k,'مصروف عام — دوس تشوف الحركات',bc[k],false,`genCat('${esc(k).replace(/'/g,"\\'")}')`)); }
+    tot=B.sp; rows+=_diffRow(tot,sum,'مرتبات متوزّعة / فروق تحويل عملة');
+  }else{ // فترة: pcollected / pspent — من سجل الدفعات في الفترة
+    const inc=kind==='pcollected'; title=inc?'💰 المستلم في الفترة':'🧾 المصاريف في الفترة';
+    const sel=FIN.filter(f=>f.deal_id&&inPer(f.dt)&&(inc?f.kind==='income':f.kind!=='income')&&_fSc(f,sc))
+      .sort((a,b)=>(b.dt||'').localeCompare(a.dt||''));
+    sel.forEach(f=>rows+=G(_nameF(f)+(f.note?' · '+f.note:''),fmtD(f.dt),fxAmt(f),false,
+      f.deal_id===GEN?(isAd(f)?`adsDetail()`:`genCat('')`):`projSum('${f.deal_id}')`));
+    tot=inc?B.col:B.sp; rows+=_diffRow(tot,sum,'فروق');
   }
-  openMd(`<h3>${title}</h3>${_kTable(rows,tl+_fxNote(curs),tot)}`
-    +`<div class="acts"><button class="btn o" onclick="closeMd()">تمام</button></div>`);
+  openMd(`<h3>${title}${_SCN[sc]}</h3>${_kTable(rows,tl+_fxNote(curs),tot)}`
+    +`<div class="sub" style="margin-top:8px">👆 دوس على أي مشروع تشوف استلمت إيه وصرفت إيه وإمتى</div>`
+    +`<div class="acts">${_okBtn}</div>`);
+}
+
+// قايمة حركات (تاريخ + بند + مبلغ) — الحركة اللي على مشروع بتفتح ملخصه
+function movList(title,list,note,extraBtn){
+  const sel=list.slice().sort((a,b)=>(b.dt||'').localeCompare(a.dt||''));
+  const rows=sel.map(f=>_kRow((f.deal_id===GEN?(f.category||'عام'):_nameF(f)+(f.category?' · '+f.category:''))+(f.note?' · '+f.note:''),
+      fmtD(f.dt),fxAmt(f),'EGP',false,f.deal_id&&f.deal_id!==GEN?`projSum('${f.deal_id}')`:'')).join('');
+  openMd(`<h3>${title}</h3>${_kTable(rows,`الإجمالي · ${sel.length} حركة`,sel.reduce((s,f)=>s+fxAmt(f),0))}`
+    +(note?`<div class="sub" style="margin-top:8px">${note}</div>`:'')
+    +`<div class="acts">${_BACKFN?`<button class="btn o" onclick="_goBack()">↩ رجوع</button>`:''}${extraBtn||''}${_okBtn}</div>`);
+}
+function _subList(fn){ _BACKFN=_LAST; _LAST=fn; }
+// المصاريف العامة (من غير الإعلانات) — كلها أو بند واحد
+function genCat(cat){ _subList(()=>genCat(cat));
+  movList('🧾 مصاريف عامة'+(cat?' · '+cat:'')+(PER==='all'?'':' — في الفترة'),
+    FIN.filter(f=>f.deal_id===GEN&&f.kind!=='income'&&!isAd(f)&&inPer(f.dt)&&(!cat||(f.category||'غير مصنّف').trim()===cat)),
+    'مصاريف شغل مش تبع مشروع واحد — بتتخصم من صافي الربح.');
+}
+// كل حركات بند معيّن (من صفحة المصاريف)
+function catList(cat){ _LAST=()=>catList(cat); _BACKFN=null;
+  movList('🧾 '+cat+(PER==='all'?'':' — في الفترة'),
+    FIN.filter(f=>f.deal_id&&f.kind!=='income'&&inPer(f.dt)&&(f.category||'غير مصنّف').trim()===cat));
+}
+// إعلانات فيسبوك: كل حركة بتاريخها + اتوزّعت على مين
+function adsDetail(){ _subList(()=>adsDetail());
+  const split=(D.general&&D.general.ads_split)||[];
+  movList('📘 إعلانات فيسبوك'+(PER==='all'?'':' — في الفترة'),adRows().filter(f=>inPer(f.dt)),
+    split.length?'متوزّعة بالتساوي على: '+split.map(x=>`<a class="lnk" onclick="projSum('${x.id}')">${esc(x.title)}</a> (${money(x.share)}ج)`).join(' · '):'',
+    `<button class="btn o" onclick="closeMd();adEdit()">✏️ عدّل الإجمالي</button>`);
+}
+// مصاريف مشاريع فيسبوك نفسها (مقاول، أدوات…) — من غير الإعلان
+function fbOther(){ _subList(()=>fbOther());
+  movList('🧾 مصاريف تانية على مشاريع فيسبوك',FIN.filter(f=>f.deal_id!==GEN&&f.kind!=='income'&&inPer(f.dt)&&_fSc(f,'fb')));
+}
+function adEdit(){ ADEDIT=true; draw(); setTimeout(()=>{const i=document.getElementById('ad-in'); i&&(i.focus(),i.select());}); }
+
+// 📄 ملخص مشروع: استلمت إيه وإمتى، وصرفت إيه وإمتى
+function projSum(id){
+  const d=(D.deals||[]).find(x=>x.id===id); if(!d) return;
+  _BACKFN=_LAST; _LAST=null;
+  const cur=d.currency||'EGP', mv=FIN.filter(f=>f.deal_id===id).sort((a,b)=>(a.dt||'').localeCompare(b.dt||''));
+  const inc=mv.filter(f=>f.kind==='income'), exp=mv.filter(f=>f.kind!=='income');
+  const tr=(dt,n,s,amt,cls)=>`<tr><td class="mono" style="white-space:nowrap;color:var(--dim);font-size:11.5px">${dt}</td>`
+    +`<td class="ttl">${esc(n)}${s?`<div class="s">${esc(s)}</div>`:''}</td><td class="num mono ${cls}">${amt}</td></tr>`;
+  const tb=(h,rows,tot,cls)=>`<div class="psh">${h}</div><div class="dtw" style="max-height:none"><table class="dt"><tbody>`
+    +(rows||`<tr><td class="zero" colspan="3">مفيش لسه</td></tr>`)
+    +`<tr class="dtsum"><td></td><td class="ttl">الإجمالي</td><td class="num mono ${cls}">${tot}</td></tr></tbody></table></div>`;
+  let ex=inc.map(f=>tr(fmtD(f.dt),f.category||'دفعة',f.note,egp(f.amount,cur),'pos')).join('');
+  let sp=exp.map(f=>tr(fmtD(f.dt),f.category||'مصروف',f.note,egp(f.amount,cur),'neg')).join('');
+  if(+d.ad_share>0) sp+=tr('—','📘 نصيبه من إعلانات فيسبوك','متوزّعة بالتساوي على مشاريع الإعلان',money(d.ad_share)+' <small>ج</small>','neg');
+  const st=(ST[d.stage]||[d.stage])[0];
+  const extras=parseTasks(d.extras);
+  const xh=(extras.length||+d.over>0)?`<div class="psh">🧩 تطويرات إضافية (على قيمة المشروع)</div><div class="dtw" style="max-height:none"><table class="dt"><tbody>`
+    +extras.map(x=>tr(fmtD(x.dt),x.title||'تطوير',XST[x.st||'']||'',egp(x.amount,cur),'')).join('')
+    +(+d.over>0?tr('—','🤖 دفعات زيادة عن الإجمالي','اتحسبت شغل زيادة',egp(d.over,cur),''):'')+`</tbody></table></div>`:'';
+  openMd(`<h3>📄 ${esc(d.title)||'مشروع'}</h3>
+    <div class="sub">👤 ${esc(d.client_name)||'بدون عميل'} · ${st}${d.done_at?' · ✅ تم '+fmtD(d.done_at):+d.archived?' · 📦 مؤرشف':''}${d.source?' · '+(isFb(d.source)?'📘 إعلان فيسبوك':esc(d.source)):''} · 📅 دخل ${fmtD(dStart(d))}</div>
+    <div class="psum">
+      <div><span>قيمة المشروع</span><b class="mono">${egp(d.value,cur)}</b></div>
+      <div><span>استلمت</span><b class="mono pos">${egp(d.collected,cur)}</b></div>
+      <div><span>صرفت</span><b class="mono neg">${egp(d.spent,cur)}</b></div>
+      <div><span>باقي على العميل</span><b class="mono">${egp(Math.max(0,+d.due||0),cur)}</b></div>
+      <div><span>الربح</span><b class="mono ${+d.profit>=0?'pos':'neg'}">${egp(Math.abs(d.profit),cur,+d.profit<0)}</b></div>
+    </div>
+    ${tb(`💰 استلمت <small>${inc.length} دفعة</small>`,ex,egp(d.collected,cur),'pos')}
+    ${tb(`💸 صرفت <small>${exp.length} مصروف</small>`,sp,egp(d.spent,cur),'neg')}
+    ${xh}
+    <div class="acts">${_BACKFN?`<button class="btn o" onclick="_goBack()">↩ رجوع</button>`:''}
+      <button class="btn o" onclick="openCard('${d.id}')">📂 افتح كارت المشروع</button>${_okBtn}</div>`);
+}
+function openCard(id){
+  const d=(D.deals||[]).find(x=>x.id===id); if(!d) return;
+  _BACKFN=null; closeMd(); VIEW='deals'; SRCF=''; OPEN=id;
+  FILTER=d.done_at?'done':+d.archived?'arch':'all'; draw();
+  let el=document.querySelector(`.pcard[data-id="${id}"]`);
+  if(!el){ PER='all'; draw(); el=document.querySelector(`.pcard[data-id="${id}"]`); }
+  el&&el.scrollIntoView({behavior:'smooth',block:'start'});
 }
 
 // 💳 سقف الإعلانات — الحسبة كاملة عشان الرقم ما يبقاش صندوق أسود
@@ -475,27 +578,28 @@ function draw(){
   // سطر في نفس مكان سطر المدة في البوكسين التانيين — عشان الأرقام الكبيرة تفضل على خط واحد
   const cntLine=cls=>{const L=(D.deals||[]).filter(d=>d.stage!=='lost'), n=L.filter(d=>isFb(d.source)).length;
     return `<div class="span">📁 ${cls==='fb'?n+' مشروع جه من الإعلان':(L.length-n)+' مشروع مباشر'}</div>`;};
+  _BX={'':T,dir:DIR,fb:FB};
   const box=(cls,title,x,isTot,extra)=>{
-    const got=x.col-x.sp, pct=x.exp>0?Math.max(0,Math.min(1,got/x.exp)):0;
+    const sc=isTot?'':cls, got=x.col-x.sp, pct=x.exp>0?Math.max(0,Math.min(1,got/x.exp)):0;
     return `<div class="sbox ${cls}">
       <div class="sh"><span class="t">${title}</span><span class="w">قيمة المشاريع <b class="mono">${R(x.won)}</b></span></div>${isTot?spanLine():cntLine(cls)}
       <div class="hero"><div class="l">${P?'الربح اللي في إيدك':'ربح الفترة'}</div>
         <div class="v mono${got<0?' neg':''}">${R(got)}</div>
         ${P?`<div class="gbar"><i style="width:${(pct*100).toFixed(1)}%"></i></div>
-        <div class="pn${isTot?' dr':''}"${isTot?` onclick="kpiDetail('profit')" title="دوس تشوف ربح كل مشروع"`:''}>${pctL(pct)} من الربح المتوقع <b class="mono">${R(x.exp)}</b></div>`
+        <div class="pn dr" onclick="kpiDetail('profit','${sc}')" title="دوس تشوف ربح كل مشروع">${pctL(pct)} من الربح المتوقع <b class="mono">${R(x.exp)}</b></div>`
         :`<div class="pn">الربح المتوقع (كله) <b class="mono">${R(x.exp)}</b></div>`}</div>
       <div class="rows">
-        ${ln(P?'المستلم':'المستلم في الفترة',x.col,{k:isTot?`kpiDetail('${dk('collected')}')`:''})}
-        ${extra?extra:ln(P?'المصاريف':'المصاريف في الفترة',x.sp,{neg:1,cls:'m',k:isTot?`kpiDetail('${dk('spent')}')`:''})}
-        ${ln('المتبقي على العملا',x.due,{cls:'du',k:isTot?`kpiDetail('due')`:''})}
+        ${ln(P?'المستلم':'المستلم في الفترة',x.col,{k:`kpiDetail('${dk('collected')}','${sc}')`})}
+        ${extra?extra:ln(P?'المصاريف':'المصاريف في الفترة',x.sp,{neg:1,cls:'m',k:`kpiDetail('${dk('spent')}','${sc}')`})}
+        ${ln('المتبقي على العملا',x.due,{cls:'du',k:`kpiDetail('due','${sc}')`})}
       </div>${cls==='fb'?fbFoot:''}</div>`;
   };
   // فيسبوك: المصاريف = إعلانات (بتتعدّل) + أي مصاريف تانية على مشاريع الإعلان
   const other=FB.sp-fb.ads;
   const fbSp=(ADEDIT
       ? `<div class="sr m ed"><span>${FBI} إعلانات فيسبوك</span><input id="ad-in" type="number" step="any" value="${fb.ads||''}" onkeydown="if(event.key==='Enter')saveAds();if(event.key==='Escape'){ADEDIT=false;draw();}" onblur="saveAds()"></div>`
-      : ln(`إعلانات فيسبوك <i class="pen2">✏️</i>`,fb.ads,{neg:1,cls:'m',k:`ADEDIT=true;draw();setTimeout(()=>{const i=document.getElementById('ad-in');i&&(i.focus(),i.select())})`,t:'دوس عشان تعدّل'}))
-    +(other>0.5?ln('مصاريف تانية على المشاريع',other,{neg:1,cls:'m'}):'');
+      : ln(`إعلانات فيسبوك <i class="pen2" title="عدّل الإجمالي" onclick="event.stopPropagation();adEdit()">✏️</i>`,fb.ads,{neg:1,cls:'m',k:`adsDetail()`,t:'دوس تشوف حركات الإعلانات — و✏️ للتعديل'}))
+    +(other>0.5?ln('مصاريف تانية على المشاريع',other,{neg:1,cls:'m',k:`fbOther()`}):'');
   const b=adBudget(), bc=b.left<0?'var(--pink)':b.inCredit?'var(--gold)':'var(--green)';
   const fbFoot=`<div class="sbud" onclick="adBudgetDetail()" title="دوس تشوف الحسبة كاملة">
       <div class="sr"><span>💳 متاح للإعلانات</span><b class="mono" style="color:${bc}">${R(b.left)}</b></div>
@@ -654,6 +758,7 @@ function detailBody(d){
       <b style="font-size:13px">💸 المدفوعات والمصاريف</b>
       <span style="color:var(--dim);font-size:11.5px">${mv.length} حركة</span>
       <button class="btn o" style="margin-inline-start:auto;padding:6px 13px;font-size:12px" onclick="event.stopPropagation();dealForm('${d.id}')">✏️ تعديل المشروع</button>
+      <button class="btn o" style="padding:6px 13px;font-size:12px" onclick="event.stopPropagation();_LAST=null;projSum('${d.id}')">📄 الملخص</button>
       <button class="btn o" style="padding:6px 13px;font-size:12px" onclick="event.stopPropagation();archive('${d.id}',${+d.archived?0:1})">${+d.archived?'↩ رجّعه':'📦 أرشفة'}</button></div>`;
   h+= mv.length? mv.map(f=>`<div class="mv">
         <span class="k ${f.kind}">${f.kind==='income'?'مدفوع':'مصروف'}</span>
@@ -906,16 +1011,16 @@ function expView(){
     else byDeal[f.deal_id]=(byDeal[f.deal_id]||0)+v;
     const k=(f.category||'غير مصنّف').trim(); byCat[k]=(byCat[k]||0)+v;});
   const top=o=>Object.entries(o).sort((a,b)=>b[1]-a[1]);
-  const line=(n,v)=>`<div class="mv"><span class="cat" style="flex:1">${esc(n)}</span><span class="num mono neg">${money(v)} <small>ج</small></span></div>`;
+  const line=(n,v,k)=>`<div class="mv${k?' dr':''}"${k?` onclick="${k}" style="cursor:pointer" title="دوس تشوف التفاصيل"`:''}><span class="cat" style="flex:1">${esc(n)}${k?' <span style="color:var(--dim)">‹</span>':''}</span><span class="num mono neg">${money(v)} <small>ج</small></span></div>`;
   let h=`<div class="kpis k3">
       <div class="kpi d"><div class="l">💸 إجمالي المصاريف${PER==='all'?'':' في الفترة'}</div><div class="v mono">${money(tot)} <small>ج</small></div><div class="s">${rows.length} مصروف</div></div>
       <div class="kpi f"><div class="l">📋 على المشاريع</div><div class="v mono">${money(tot-gen)} <small>ج</small></div><div class="s">${Object.keys(byDeal).filter(k=>k!==GEN).length} مشروع</div></div>
       <div class="kpi a"><div class="l">🧾 عامة (مش تبع مشروع)</div><div class="v mono">${money(gen)} <small>ج</small></div><div class="s">${split.length?'الإعلانات متوزّعة على مشاريعها':'إعلانات · اشتراكات · أدوات…'}</div></div></div>`;
   h+=`<div class="exp-grid">
-      <div class="exp-box"><b>حسب المشروع</b>${top(byDeal).map(([id,v])=>line(nameOf(id),v)).join('')||'<div class="zero">—</div>'}</div>
-      <div class="exp-box"><b>حسب البند</b>${top(byCat).map(([k,v])=>line(k,v)).join('')||'<div class="zero">—</div>'}</div></div>`;
+      <div class="exp-box"><b>حسب المشروع</b>${top(byDeal).map(([id,v])=>line(nameOf(id),v,id===GEN?`_LAST=null;genCat('')`:`_LAST=null;projSum('${id}')`)).join('')||'<div class="zero">—</div>'}</div>
+      <div class="exp-box"><b>حسب البند</b>${top(byCat).map(([k,v])=>line(k,v,`catList(this.dataset.c)`).replace('<div class="mv','<div data-c="'+esc(k)+'" class="mv')).join('')||'<div class="zero">—</div>'}</div></div>`;
   const opts=`<option value="${GEN}">🧾 عام — مش تبع مشروع</option>`
-    +D.deals.filter(d=>!+d.archived).map(d=>`<option value="${d.id}">${esc(d.title)}${(d.currency||'EGP')!=='EGP'?' ('+esc(d.currency)+')':''}</option>`).join('');
+    +D.deals.filter(d=>d.stage!=='lost').map(d=>`<option value="${d.id}">${esc(d.title)}${(d.currency||'EGP')!=='EGP'?' ('+esc(d.currency)+')':''}${d.done_at?' ✅ تم':+d.archived?' 📦':''}</option>`).join('');
   const cats=[...new Set(['مرتبات','سيرفر','دومين','أدوات','اشتراكات','إعلانات فيسبوك','مقاول',...Object.keys(byCat)])];
   h+=`<div class="addmv" id="exp-add" style="margin:14px 0">
       <select id="e-deal">${opts}</select>
@@ -1034,7 +1139,7 @@ function delMv(id){
 
 /* ── الفورمات ─────────────────────────────────────────────────────────── */
 function openMd(html){$('#md').innerHTML=html;$('#ov').classList.add('on');}
-function closeMd(){$('#ov').classList.remove('on');}
+function closeMd(){$('#ov').classList.remove('on');_LAST=null;_BACKFN=null;}
 $('#ov').onclick=e=>{if(e.target.id==='ov')closeMd();};
 document.addEventListener('keydown',e=>{if(e.key==='Escape')closeMd();});
 

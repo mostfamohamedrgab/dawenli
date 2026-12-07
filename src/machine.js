@@ -38,14 +38,15 @@ export async function machineProjects(userId) {
   const nz = (s) => String(s || "").replace(/\s+/g, "");
   const auto = new Set((w.staff || []).filter((s) => (s.rules || []).length).map((s) => nz(s.name)));
   const list = w.deals
-    .filter((d) => d.stage !== "lost" && !+d.archived)
+    // المؤرشف و«✓ تم» بيفضلوا هنا عشان أي دفعة أو مصروف جديد عليهم يتسجّل عادي
+    .filter((d) => d.stage !== "lost")
     .map((d) => ({
       id: d.id, title: d.title || "", client: d.client_name || "", stage: d.stage, currency: d.currency || "EGP",
       value: Number(d.value) || 0, collected: Number(d.collected) || 0, due: Number(d.due) || 0,
       monthly: d.billing === "monthly" ? Number(d.monthly) || 0 : 0, source: d.source || "",
       team: String(d.team || "").slice(0, 120),
       team_auto: String(d.team || "").split(/[،,]/).map((x) => x.trim()).filter((x) => x && auto.has(nz(x))).join("، "),
-      note: String(d.note || "").slice(0, 80),
+      note: [d.done_at ? "✅ تم (خلص)" : +d.archived ? "📦 مؤرشف" : "", String(d.note || "").slice(0, 80)].filter(Boolean).join(" · "),
     }));
   // «مصاريف الشغل العامة» (deal_id = general) كأنها مشروع: اشتراكات الأدوات (Claude/ChatGPT/
   // Cursor…)، السيرفرات، الدومينات، إعلانات فيسبوك — مصاريف شغل مش تبع مشروع واحد.
