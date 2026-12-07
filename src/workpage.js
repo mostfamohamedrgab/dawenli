@@ -163,6 +163,11 @@ export function workList(userId) {
   for (const d of dls) {
     d.last_act = [String(d.created_at || ""), String(d.started_at || ""), last[d.id] || ""].sort().pop();
     const a = agg[d.id] || { income: 0, expense: 0, moves: 0 };
+    // دفع فلوس = اتفقنا: مشروع لسه «مهتم/ميتنج/عرض» وعليه دفعة → بيتنقل «اتفقنا» لوحده (من أي مكان اتسجّلت الدفعة)
+    if (OPEN_STAGES.includes(d.stage) && a.income > 0) {
+      d.stage = "won";
+      db.prepare(`UPDATE work_projects SET stage = 'won', updated_at = ? WHERE id = ? AND user_id = ?`).run(now(), d.id, userId);
+    }
     let val = Number(d.value) || 0;
     const mon = Number(d.monthly) || 0;
     const start = String(d.started_at || d.deposit_at || "").slice(0, 10);
