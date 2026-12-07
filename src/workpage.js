@@ -230,7 +230,7 @@ export function workList(userId) {
       collected: sum(dls, (d) => d.collected * fxOf(d.currency)),
       spent: r2(sum(dls, (d) => d.spent * fxOf(d.currency)) + genRest),
       profit: r2(sum(live, (d) => d.profit * fxOf(d.currency)) - genRest - adsNonlive - salCorr),
-      due: sum(live, (d) => d.due * fxOf(d.currency)),
+      due: sum(live, (d) => Math.max(0, d.due) * fxOf(d.currency)), // مشروع اتدفع فيه زيادة مايقلّلش اللي على الباقيين
       late: dls.filter((d) => d.late).length, clients: cls.length, deals: dls.length,
     },
     fx: FX(),

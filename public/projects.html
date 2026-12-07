@@ -735,7 +735,7 @@ function fbSplit(){
   // مصاريف المشروع هنا شاملة نصيبه من الإعلان والمرتبات
   const A=(D.deals||[]).filter(d=>isFb(d.source)&&d.stage!=='lost');
   const SA=f=>A.reduce((s,d)=>s+(+f(d)||0)*fxOf(d.currency),0);
-  return {won:S(d=>d.value), due:S(d=>d.due), profit:S(d=>d.profit)-(+((D.general||{}).ads_nonlive)||0),
+  return {won:S(d=>d.value), due:S(d=>Math.max(0,+d.due||0)), profit:S(d=>d.profit)-(+((D.general||{}).ads_nonlive)||0),
     col:SA(d=>d.collected), sp:SA(d=>d.spent)};
 }
 // الرقم اللي بتكتبه = إجمالي اللي صرفته على الإعلانات. الفرق بيتسجّل على آخر حركة إعلان

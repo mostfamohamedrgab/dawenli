@@ -292,7 +292,7 @@ export function workSummary(userId) {
     if (p.archived || p.stage === "lost") continue;
     const k = (x) => convert(x, p.currency, "EGP");
     if (["lead", "meeting", "proposal"].includes(p.stage)) totals.pipeline += k(p.value);
-    totals.collected += k(p.collected); totals.due += k(p.due); totals.spent += k(p.spent);
+    totals.collected += k(p.collected); totals.due += k(Math.max(0, p.due)); totals.spent += k(p.spent);
   }
   for (const k of Object.keys(totals)) totals[k] = Math.round(totals[k]);
   const sponsorTotals = {
