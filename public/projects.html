@@ -642,6 +642,9 @@ function detailBody(d){
         <span class="xst ${x.st||''}" title="دوس تغيّر الحالة" onclick="stExtra('${d.id}',${i})">${XST[x.st||'']}</span>
         <span class="num mono pos">+${egp(x.amount,d.currency)}</span>
         <span class="x" onclick="delExtra('${d.id}',${i})">✕</span></div>`).join('');
+  if(+d.over>0) h+=`<div class="mv"><span class="k ex" title="المدفوع عدّى إجمالي المشروع — الزيادة بتتحسب شغل زيادة وبتدخل في الربح">🤖 تلقائي</span>
+        <span class="cat" style="flex:1">دفعات زيادة عن الإجمالي — اتحسبت تطويرات وداخلة في الربح</span>
+        <span class="num mono pos">+${egp(d.over,d.currency)}</span></div>`;
   h+=`<div class="addmv"><input class="nt2" id="x-title" placeholder="التطوير (مثلاً: موديول المخازن + تطبيق موبايل)">
       <input type="number" id="x-amt" placeholder="${(d.currency||'EGP')==='EGP'?'المبلغ':'المبلغ بالـ'+esc(d.currency)}" step="any">
       <input type="date" id="x-dt" value="${today()}">

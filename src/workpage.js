@@ -178,6 +178,8 @@ export function workList(userId) {
     d.base_value = val;
     d.extras_total = r2(ex.reduce((s, x) => s + (Number(x?.amount) || 0), 0));
     val = r2(val + d.extras_total);
+    // دفعة عدّت إجمالي المشروع = شغل زيادة اتعمل → بتتحسب تطوير وبتدخل في الربح (مش «فلوس سالبة» على العميل)
+    if (val > 0 && a.income > val + 0.01) { d.over = r2(a.income - val); d.extras_total = r2(d.extras_total + d.over); val = r2(a.income); }
     d.value = val;
     d.client_name = names[d.client_id] || "";
     d.spent = r2(a.expense);
