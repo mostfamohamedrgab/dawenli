@@ -466,10 +466,13 @@ function draw(){
     const m=x.days/30.44;
     return `<div class="span">📅 من ${fmtD(x.from)} لحد ${x.to===today()?'النهارده':fmtD(x.to)}`
       +(m>=1.5&&PER==='all'?` · متوسط الربح في الشهر <b class="mono">${R((T.col-T.sp)/m)}</b>`:'')+`</div>`;};
+  // سطر في نفس مكان سطر المدة في البوكسين التانيين — عشان الأرقام الكبيرة تفضل على خط واحد
+  const cntLine=cls=>{const L=(D.deals||[]).filter(d=>d.stage!=='lost'), n=L.filter(d=>isFb(d.source)).length;
+    return `<div class="span">📁 ${cls==='fb'?n+' مشروع جه من الإعلان':(L.length-n)+' مشروع مباشر'}</div>`;};
   const box=(cls,title,x,isTot,extra)=>{
     const got=x.col-x.sp, pct=x.exp>0?Math.max(0,Math.min(1,got/x.exp)):0;
     return `<div class="sbox ${cls}">
-      <div class="sh"><span class="t">${title}</span><span class="w">قيمة المشاريع <b class="mono">${R(x.won)}</b></span></div>${isTot?spanLine():''}
+      <div class="sh"><span class="t">${title}</span><span class="w">قيمة المشاريع <b class="mono">${R(x.won)}</b></span></div>${isTot?spanLine():cntLine(cls)}
       <div class="hero"><div class="l">${P?'الربح اللي في إيدك':'ربح الفترة'}</div>
         <div class="v mono${got<0?' neg':''}">${R(got)}</div>
         ${P?`<div class="gbar"><i style="width:${(pct*100).toFixed(1)}%"></i></div>
@@ -491,7 +494,7 @@ function draw(){
   const fbFoot=`<div class="sbud" onclick="adBudgetDetail()" title="دوس تشوف الحسبة كاملة">
       <div class="sr"><span>💳 متاح للإعلانات</span><b class="mono" style="color:${bc}">${R(b.left)}</b></div>
       <div class="adbar"><i style="width:${b.pct.toFixed(1)}%;background:${bc}"></i><u style="inset-inline-start:${b.capAt.toFixed(1)}%"></u></div>
-      <div class="pn">صرفنا ${R(b.spent)} من ${R(b.ceiling)}${b.left<0?' — عدّينا السقف':b.inCredit?' — في الائتماني':''} · ${fb.n} عميل من الإعلان</div></div>`;
+      <div class="pn">صرفنا ${R(b.spent)} من ${R(b.ceiling)}${b.left<0?' — عدّينا السقف':b.inCredit?' — في الائتماني':''}</div></div>`;
   h+='<div class="sumrow">'
     +box('tot','الإجمالي'+(spanInfo()?' خلال '+spanInfo().dur:''),T,true)
     +box('dir','المشاريع المباشرة',DIR,false)
