@@ -150,6 +150,12 @@
   .pc-src{font-size:10.5px;font-weight:700;color:#fff;background:#1877F2;border-radius:100px;padding:2px 8px;margin-top:5px;display:inline-flex;align-items:center;gap:4px}
   .pc-ttl{font-weight:800;font-size:15.5px;line-height:1.35;flex:1}
   .pc-cl{font-size:11.5px;color:var(--mut);margin-top:3px}
+  .pc-ok{flex:none;width:32px;height:32px;border-radius:50%;border:2px solid rgba(34,197,94,.45);background:transparent;color:#22c55e;
+    font-size:16px;font-weight:900;line-height:1;cursor:pointer;display:grid;place-items:center;transition:.15s}
+  .pc-ok:hover{background:rgba(34,197,94,.14);transform:scale(1.08)}
+  .pc-ok.on{background:#22c55e;border-color:#22c55e;color:#fff}
+  .pcard.done{border-color:rgba(34,197,94,.45)}
+  .pc-done{font-size:11px;font-weight:800;color:#16a34a;margin-top:3px}
   .pc-badge{font-size:10.5px;font-weight:800;border-radius:100px;padding:3px 9px;white-space:nowrap}
   .pc-nums{display:grid;grid-template-columns:1fr 1fr;gap:9px}
   .pc-n{background:var(--card2);border-radius:10px;padding:8px 10px}
@@ -517,7 +523,7 @@ function draw(){
 
   // تبديل بين المشاريع والعملاء — العملاء في تبويب جانبي
   h+=`<div class="barrow" style="margin-top:4px">
-      <button class="tab ${VIEW==='deals'?'on':''}" onclick="VIEW='deals';OPEN=null;draw()">📋 المشاريع ${D.deals.filter(d=>!+d.archived).length}</button>
+      <button class="tab ${VIEW==='deals'?'on':''}" onclick="VIEW='deals';OPEN=null;draw()">📋 المشاريع ${D.deals.filter(d=>!+d.archived&&!d.done_at).length}</button>
       <button class="tab ${VIEW==='clients'?'on':''}" onclick="VIEW='clients';draw()">👤 العملاء ${D.clients.length}</button>
       <button class="tab ${VIEW==='log'?'on':''}" onclick="VIEW='log';draw()">🧾 سجل الدفعات</button>
       <button class="tab ${VIEW==='exp'?'on':''}" onclick="VIEW='exp';draw()">💸 المصاريف</button>
@@ -542,18 +548,21 @@ function draw(){
 
   // فلاتر بسيطة للمشاريع
   // المؤرشفة (مشاريع قديمة خلصانة) مابتظهرش هنا — بس فلوسها داخلة في الأرقام فوق
-  const ACT=sortDeals(D.deals.filter(d=>!+d.archived)), ARC=sortDeals(D.deals.filter(d=>+d.archived));
-  const counts={open:0,live:0,all:ACT.length,lost:0,arch:ARC.length};
+  // «✓ تم»: مشروع خلص — بيخرج من «الكل» وبيبقى في تبويب لوحده (فلوسه برضه داخلة في الأرقام فوق)
+  const ACT=sortDeals(D.deals.filter(d=>!+d.archived&&!d.done_at)), ARC=sortDeals(D.deals.filter(d=>+d.archived&&!d.done_at));
+  const DONE=D.deals.filter(d=>d.done_at).sort((a,b)=>String(b.done_at).localeCompare(String(a.done_at)));
+  if(FILTER==='done'&&!DONE.length) FILTER='all';
+  const counts={open:0,live:0,all:ACT.length,lost:0,arch:ARC.length,done:DONE.length};
   ACT.forEach(d=>{if(['lead','meeting','proposal'].includes(d.stage))counts.open++;
     else if(d.stage==='lost')counts.lost++;else counts.live++;});
   h+=`<div class="tabs" style="margin:0 0 12px">`+[['all','الكل',counts.all],
-      ['open','في الطريق',counts.open],['live','شغّالة',counts.live],['lost','ضاعت',counts.lost]].concat(counts.arch?[['arch','📦 مؤرشفة',counts.arch]]:[])
+      ['open','في الطريق',counts.open],['live','شغّالة',counts.live],['lost','ضاعت',counts.lost]].concat(counts.done?[['done','✅ تم',counts.done]]:[]).concat(counts.arch?[['arch','📦 مؤرشفة',counts.arch]]:[])
       .map(([k,l,n])=>`<button class="tab ${FILTER===k?'on':''}" onclick="FILTER='${k}';draw()">${l} ${n}</button>`).join('')
       +`<select style="margin-inline-start:auto" onchange="SRCF=this.value;draw()">
           <option value="">كل المصادر</option><option value="fb" ${SRCF==='fb'?'selected':''}>📘 من إعلان فيسبوك</option>
           <option value="other" ${SRCF==='other'?'selected':''}>من غير الإعلان</option></select></div>`;
 
-  const rows=(FILTER==='arch'?ARC:ACT).filter(d=>FILTER==='all'||FILTER==='arch'||
+  const rows=(FILTER==='arch'?ARC:FILTER==='done'?DONE:ACT).filter(d=>FILTER==='all'||FILTER==='arch'||FILTER==='done'||
     (FILTER==='open'&&['lead','meeting','proposal'].includes(d.stage))||
     (FILTER==='lost'&&d.stage==='lost')||
     (FILTER==='live'&&['won','delivering','delivered'].includes(d.stage)))
@@ -562,13 +571,13 @@ function draw(){
     .filter(d=>PER==='all'||inPer(dStart(d))||FIN.some(f=>f.deal_id===d.id&&inPer(f.dt)));
 
   const manual=D.deals.some(d=>+d.pos>0);
-  if(rows.length&&FILTER!=='arch') h+=`<div class="ordbar">↕ ${manual?'<b>ترتيبك</b> — اسحب من ⠿ عشان تغيّره':'<b>الأكثر نشاطًا الأول</b> (آخر دفعة أو مصروف، أو إضافة المشروع) — اسحب من ⠿ لو عايز ترتّب بنفسك'}
+  if(rows.length&&FILTER!=='arch'&&FILTER!=='done') h+=`<div class="ordbar">↕ ${manual?'<b>ترتيبك</b> — اسحب من ⠿ عشان تغيّره':'<b>الأكثر نشاطًا الأول</b> (آخر دفعة أو مصروف، أو إضافة المشروع) — اسحب من ⠿ لو عايز ترتّب بنفسك'}
       ${manual?`<button class="tab" onclick="resetOrder()">↺ رجّع حسب النشاط</button>`:''}</div>`;
   h+= rows.length? `<div class="cards" id="dcards">`+rows.map(d=>dealCard(d)).join('')+`</div>`
     : `<div class="empty">مفيش مشاريع هنا — دوس «➕ مشروع جديد».</div>`;
 
   $('#app').innerHTML=h;
-  if(window.Sortable&&FILTER!=='arch'&&$('#dcards'))
+  if(window.Sortable&&FILTER!=='arch'&&FILTER!=='done'&&$('#dcards'))
     Sortable.create($('#dcards'),{handle:'.pc-drag',animation:160,ghostClass:'sort-ghost',onEnd:e=>{if(e.oldIndex!==e.newIndex)saveOrder();}});
 }
 
@@ -582,12 +591,15 @@ function dealCard(d){
                    : `<span class="${d.due>0?'neg':'pos'}">${egp(d.due,cur)}</span>`;
   const logo=d.logo? `<img class="pc-logo" src="${esc(d.logo)}" onerror="this.style.display='none'">` : '';
   const src=d.source? `<div class="pc-src">${/فيس|face|fb/i.test(d.source)?FBW+' إعلان فيسبوك':esc(d.source)}</div>` : '';
-  return `<div class="pcard ${op?'op':''}" data-id="${d.id}" onclick="toggle('${d.id}')">
-    <div class="pc-top"><span class="pc-drag" title="اسحب عشان ترتّب" onclick="event.stopPropagation()">⠿</span>${logo}
+  const dn=!!d.done_at;
+  return `<div class="pcard ${op?'op':''} ${dn?'done':''}" data-id="${d.id}" onclick="toggle('${d.id}')">
+    <div class="pc-top">${dn?'':`<span class="pc-drag" title="اسحب عشان ترتّب" onclick="event.stopPropagation()">⠿</span>`}${logo}
       <div style="flex:1"><div class="pc-ttl">${esc(d.title)||'بدون عنوان'}</div>
-        <div class="pc-cl">👤 ${esc(d.client_name)||'بدون عميل'}${d.team?` <span style="color:var(--cyan)">· 👥 ${esc(d.team)}</span>`:''}</div>${src}</div>
+        <div class="pc-cl">👤 ${esc(d.client_name)||'بدون عميل'}${d.team?` <span style="color:var(--cyan)">· 👥 ${esc(d.team)}</span>`:''}</div>${src}
+        ${dn?`<div class="pc-done">✅ تم · ${fmtD(d.done_at)}</div>`:''}</div>
       ${mo?`<span class="pc-badge" style="color:var(--cyan);background:rgba(34,211,238,.12)">🔁 شهري</span>`:''}
-      ${cur!=='EGP'?`<span class="pc-badge" style="color:var(--gold);background:rgba(255,194,75,.12)" title="المشروع متسعّر بالـ${cur} — العرض بالجنيه بسعر ${fxOf(cur)}">${cur} → ج</span>`:''}</div>
+      ${cur!=='EGP'?`<span class="pc-badge" style="color:var(--gold);background:rgba(255,194,75,.12)" title="المشروع متسعّر بالـ${cur} — العرض بالجنيه بسعر ${fxOf(cur)}">${cur} → ج</span>`:''}
+      <button class="pc-ok ${dn?'on':''}" title="${dn?'رجّعه للمشاريع الشغّالة':'تم — المشروع خلص'}" onclick="event.stopPropagation();markDone('${d.id}',${dn?0:1})">✓</button></div>
     <div class="pc-nums">
       <div class="pc-n"><div class="l">💰 محصّل</div><div class="v mono pos">${egp(d.collected,cur)}</div></div>
       ${mo?`<div class="pc-n"><div class="l">قيمة الشهر</div><div class="v mono">${egp(d.monthly,cur)}</div></div>`
@@ -687,6 +699,12 @@ function delExtra(id,i){
 }
 function archive(id,v){
   fetch('/api/w/deal',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id,archived:v?'1':''})})
+    .then(r=>r.json()).then(()=>{OPEN=null;load();});
+}
+function markDone(id,v){
+  const d=D.deals.find(x=>x.id===id); if(!d)return;
+  if(v&&!confirm(`«${d.title||'المشروع'}» خلص؟ هيتنقل لتبويب «✅ تم».`))return;
+  fetch('/api/w/deal',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id,done_at:v?today():''})})
     .then(r=>r.json()).then(()=>{OPEN=null;load();});
 }
 function toggle(id){OPEN=(OPEN===id?null:id);draw();}
