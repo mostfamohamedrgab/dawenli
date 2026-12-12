@@ -20,6 +20,7 @@ const state = {
   categories: [],
   finFilter: { dir: "all", cat: "all", q: "", range: "all", limit: 40 },
   finMonth: null, // شهر مختار من «دخلك شهريًا» (YYYY-MM) — null = الشهر الحالي
+  finPeriod: "month", // فترة «الفلوس بتروح فين» وقايمة العمليات: month | 3m | year | all
   finBudget: { month: "", budget: null, goal: null },
   fileFilter: "all",
   pageDate: null,
@@ -1797,6 +1798,32 @@ function finToEgp(f) {
   const rate = ((state.market || {}).rates || {})[FIN_CUR_CODE[f.currency] || f.currency];
   return rate ? f.amount * rate : f.amount; // لو السعر مش متوفّر، نحسبه بقيمته (نادر)
 }
+// الفترة المطبّقة على «الفلوس بتروح فين» وقايمة العمليات (شهر مختار من «دخلك شهريًا» يغلب)
+const FIN_PERIODS = [["month", "الشهر ده"], ["3m", "آخر ٣ شهور"], ["year", "السنة دي"], ["all", "الكل"]];
+function finPeriodRange() {
+  const cur = TODAY().slice(0, 7);
+  const [y, m] = cur.split("-").map(Number);
+  if (state.finMonth) {
+    const [sy] = state.finMonth.split("-");
+    return { from: state.finMonth + "-01", to: state.finMonth + "-31", label: `${monthShortKey(state.finMonth)} ${sy}` };
+  }
+  const p = state.finPeriod || "month";
+  if (p === "3m") {
+    let sy = y, sm = m - 2; if (sm < 1) { sm += 12; sy--; }
+    const fromKey = `${sy}-${String(sm).padStart(2, "0")}`;
+    return { from: fromKey + "-01", to: cur + "-31", label: `آخر ٣ شهور (${monthShortKey(fromKey)} – ${monthShortKey(cur)})` };
+  }
+  if (p === "year") return { from: `${y}-01-01`, to: `${y}-12-31`, label: `السنة دي (${y})` };
+  if (p === "all") return { from: "", to: "", label: "كل الفترات" };
+  return { from: cur + "-01", to: cur + "-31", label: "الشهر ده" };
+}
+const inFinPeriod = (f, r = finPeriodRange()) => !r.from || ((f.entry_date || "") >= r.from && (f.entry_date || "") <= r.to);
+function setFinPeriod(p) {
+  state.finPeriod = p; state.finMonth = null; state.finFilter.limit = 40;
+  renderFinancesPage();
+}
+window.setFinPeriod = setFinPeriod;
+
 function renderFinancesPage() {
   const data = state.finance;
   const isEGP = (f) => !f.currency || f.currency === "جنيه";
@@ -1858,22 +1885,26 @@ function renderFinancesPage() {
     </div>`).join("");
   renderFinIncome(incomeByMonth, curMonthKey, selMonth, expenseByMonth);
 
-  // الفلوس بتروح فين — بنود مصاريف الشهر (من يوم ١) كـ boxes
+  // الفلوس بتروح فين — بنود المصاريف في الفترة المختارة (افتراضي: الشهر الحالي من يوم ١) كـ boxes
+  const pr = finPeriodRange();
+  if ($("finPeriodBar")) $("finPeriodBar").innerHTML = FIN_PERIODS.map(([k, t]) =>
+    `<button type="button" class="seg-btn" data-active="${!state.finMonth && state.finPeriod === k}" onclick="setFinPeriod('${k}')">${t}</button>`).join("")
+    + (state.finMonth ? `<button type="button" class="seg-btn" data-active="true" title="شهر مختار من «دخلك شهريًا»">${pr.label}</button>` : "");
   const byCatMonth = {};
-  for (const f of data.filter((f) => isSpend(f) && inSel(f) && isEGP(f))) {
+  for (const f of data.filter((f) => isSpend(f) && inFinPeriod(f, pr) && isEGP(f))) {
     const c = f.category || "أخرى";
     byCatMonth[c] = (byCatMonth[c] || 0) + f.amount;
   }
   const catRows = Object.entries(byCatMonth).sort((a, b) => b[1] - a[1]);
   const catTotal = catRows.reduce((a, [, v]) => a + v, 0);
-  if ($("finCatMonth")) $("finCatMonth").textContent = `${isCur ? "الشهر ده" : mName} · إجمالي ${arNum(catTotal)} ${MONEY}`;
+  if ($("finCatMonth")) $("finCatMonth").textContent = `${pr.label} · إجمالي ${arNum(catTotal)} ${MONEY}`;
   if ($("finCatBoxes")) {
     $("finCatBoxes").innerHTML = catRows.length
       ? catRows.map(([c, v]) => {
           const pct = catTotal ? Math.round((v / catTotal) * 100) : 0;
           return `<div class="cat-box" data-cat="${escAttr(c)}" title="اضغط تفلتر على ${escAttr(c)}"><span class="cb-ico">${CAT_ICONS[c] || "📦"}</span><span class="cb-cat">${escapeHtml(c)}</span><b class="cb-val">${arNum(v)} ${MONEY}</b><span class="cb-pct">${arNum(pct)}٪ من الصرف</span></div>`;
         }).join("")
-      : `<span class="muted" style="font-size:var(--text-sm)">مفيش مصاريف الشهر ده لسه.</span>`;
+      : `<span class="muted" style="font-size:var(--text-sm)">مفيش مصاريف في الفترة دي.</span>`;
   }
 
   // أعمدة الأسبوع — مرسومة باليد على canvas
@@ -1975,8 +2006,9 @@ function fillFinFilterCat() {
 function applyFinFilter() {
   const f = state.finFilter;
   let rows = state.finance;
-  // شهر مختار من «دخلك شهريًا» → عمليات الشهر ده بس
-  if (state.finMonth) rows = rows.filter((r) => (r.entry_date || "").slice(0, 7) === state.finMonth);
+  // نفس فترة «الفلوس بتروح فين» (الشهر الحالي افتراضيًا، أو شهر مختار من «دخلك شهريًا»)
+  const pr = finPeriodRange();
+  rows = rows.filter((r) => inFinPeriod(r, pr));
   if (f.dir !== "all") rows = rows.filter((r) => r.direction === f.dir);
   if (f.cat !== "all") rows = rows.filter((r) => (r.category || "أخرى") === f.cat);
   const q = (f.q || "").trim();
@@ -2002,8 +2034,9 @@ function renderFinList() {
   const sav = all.filter(isSaving).reduce((a, r) => a + r.amount, 0);
   const inc = all.filter((r) => r.direction === "income").reduce((a, r) => a + r.amount, 0);
   const meta = $("finFilterMeta");
-  if (meta) meta.innerHTML = all.length ? `${state.finMonth ? `شهر ${monthShortKey(state.finMonth)} · ` : ""}${arNum(all.length)} عملية · صرف ${arNum(exp)} ${MONEY}${sav ? ` · 🏦 ادخار ${arNum(sav)} ${MONEY}` : ""}${inc ? ` · دخل ${arNum(inc)} ${MONEY}` : ""}` : "";
-  el.innerHTML = shown.length ? shown.map(finRowHtml).join("") : `<div class="empty sm">${DOODLE}<p>مفيش عمليات بالفلاتر دي.</p></div>`;
+  if ($("finFilterPeriod")) $("finFilterPeriod").value = state.finMonth ? "sel" : state.finPeriod;
+  if (meta) meta.innerHTML = all.length ? `${finPeriodRange().label} · ${arNum(all.length)} عملية · صرف ${arNum(exp)} ${MONEY}${sav ? ` · 🏦 ادخار ${arNum(sav)} ${MONEY}` : ""}${inc ? ` · دخل ${arNum(inc)} ${MONEY}` : ""}` : "";
+  el.innerHTML = shown.length ? shown.map(finRowHtml).join("") : `<div class="empty sm">${DOODLE}<p>مفيش عمليات بالفلاتر دي في ${finPeriodRange().label}.</p></div>`;
   const lm = $("finLoadMore");
   if (lm) lm.innerHTML = all.length > shown.length ? `<button class="btn secondary sm" id="finMoreBtn">تحميل المزيد (${arNum(all.length - shown.length)} فاضلين)</button>` : "";
 }
@@ -2011,6 +2044,7 @@ $("finFilterDir")?.addEventListener("change", (e) => { state.finFilter.dir = e.t
 $("finFilterCat")?.addEventListener("change", (e) => { state.finFilter.cat = e.target.value; state.finFilter.limit = 40; renderFinList(); });
 $("finFilterQ")?.addEventListener("input", (e) => { state.finFilter.q = e.target.value; state.finFilter.limit = 40; renderFinList(); });
 $("finFilterRange")?.addEventListener("change", (e) => { state.finFilter.range = e.target.value; state.finFilter.limit = 40; renderFinList(); });
+$("finFilterPeriod")?.addEventListener("change", (e) => { if (e.target.value !== "sel") setFinPeriod(e.target.value); });
 $("finLoadMore")?.addEventListener("click", (e) => { if (e.target.id === "finMoreBtn") { state.finFilter.limit += 40; renderFinList(); } });
 // الضغط على بوكس بند (أو بند في «على ماذا تُنفق») = فلتر القايمة على البند ده
 function onCatClick(e) {

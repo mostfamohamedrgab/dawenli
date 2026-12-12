@@ -390,6 +390,7 @@
 
             <div class="card" style="margin-bottom:20px">
               <div class="card-head"><h3>🧭 الفلوس بتروح فين</h3><span class="muted" id="finCatMonth" style="font-size:var(--text-sm)">الشهر ده</span></div>
+              <div id="finPeriodBar" class="seg-bar" style="margin-bottom:14px"></div>
               <div id="finCatBoxes" class="cat-boxes"></div>
             </div>
 
@@ -448,6 +449,13 @@
                 <div class="card">
                   <div class="card-head"><h3>كل العمليات</h3></div>
                   <div class="filter-bar">
+                    <select id="finFilterPeriod" class="field" title="الفترة">
+                      <option value="month">الشهر ده</option>
+                      <option value="3m">آخر ٣ شهور</option>
+                      <option value="year">السنة دي</option>
+                      <option value="all">الكل</option>
+                      <option value="sel" hidden>الشهر المختار</option>
+                    </select>
                     <select id="finFilterDir" class="field">
                       <option value="all">صرف ودخل</option>
                       <option value="expense">صرف ➖</option>
