@@ -116,6 +116,7 @@ import {
   deleteAsset,
   getAssetMarket,
   setAssetMarket,
+  getSetting,
 } from "./db.js";
 import { pushEnabled, vapidPublicKey, sendPushToUser, notifyUser } from "./push.js";
 import { analyzeEntries, doctorReport, unifiedReport, transcribe, PRICING, chatAboutJournal, classifyImage, textToSpeech, PROVIDERS, aiSettings, saveAiSettings, aiConfigured, aiErrorMessage, refreshAi, chatModel } from "./openai.js";
@@ -147,11 +148,15 @@ function cleanupAudio(p) { if (p) { try { unlinkSync(p); } catch {} } }
 /* ===================== الجلسات ===================== */
 
 const SESSION_TTL = 30 * 86400 * 1000;
-const sessions = new Map(); // token -> { userId, expiresAt }
+const sessions = new Map(); // token -> { userId, pw, expiresAt }
 
-function newSession(userId) {
+// وضع «حساب واحد»: لو SINGLE_USER_ID متحدد، الحساب ده بس هو اللي يدخل — أي حساب تاني
+// (ولوحة الأدمن كلها) مقفول، حتى لو كلمة السر صح.
+const userAllowed = (userId) => !config.singleUserId || userId === config.singleUserId;
+
+function newSession(user) {
   const token = crypto.randomBytes(24).toString("hex");
-  sessions.set(token, { userId, expiresAt: Date.now() + SESSION_TTL });
+  sessions.set(token, { userId: user.id, pw: user.password_hash, expiresAt: Date.now() + SESSION_TTL });
   return token;
 }
 
@@ -164,9 +169,16 @@ function sessionUser(req) {
     sessions.delete(token);
     return null;
   }
-  return getUserById(s.userId);
+  const user = getUserById(s.userId);
+  // تغيير كلمة السر بيطرد كل الأجهزة المفتوحة فورًا
+  if (!user || !userAllowed(user.id) || user.password_hash !== s.pw) {
+    sessions.delete(token);
+    return null;
+  }
+  return user;
 }
 
+const safeDecode = (v) => { try { return decodeURIComponent(v); } catch { return ""; } };
 function parseCookies(req) {
   const h = req.headers.cookie || "";
   return Object.fromEntries(
@@ -174,7 +186,7 @@ function parseCookies(req) {
       .split(";")
       .map((c) => c.trim().split("="))
       .filter((p) => p[0])
-      .map(([k, ...v]) => [k, decodeURIComponent(v.join("="))])
+      .map(([k, ...v]) => [k, safeDecode(v.join("="))])
   );
 }
 
@@ -188,6 +200,7 @@ function newAdminSession(adminId) {
   return token;
 }
 function sessionAdmin(req) {
+  if (config.singleUserId) return null; // اللوحة بتعرض بيانات المستخدمين — مقفولة في وضع الحساب الواحد
   const token = parseCookies(req).dawenli_admin;
   if (!token) return null;
   const s = adminSessions.get(token);
@@ -218,6 +231,13 @@ function verifyPassword(pw, stored) {
   }
 }
 
+// وصف بسيط للجهاز في إشعار الدخول
+function deviceName(req) {
+  const ua = String(req.headers["user-agent"] || "");
+  const os = /iPhone|iPad/.test(ua) ? "آيفون" : /Android/.test(ua) ? "أندرويد" : /Windows/.test(ua) ? "ويندوز" : /Macintosh/.test(ua) ? "ماك" : /Linux/.test(ua) ? "لينكس" : "جهاز غير معروف";
+  return os;
+}
+
 /* ===================== السيرفر ===================== */
 
 /* ===================== Rate limiting (in-memory, per-IP) ===================== */
@@ -225,7 +245,8 @@ function verifyPassword(pw, stored) {
 const rlBuckets = new Map(); // key -> { count, resetAt }
 function rateLimit({ bucket, max, windowMs }) {
   return (req, res, next) => {
-    const ip = (req.headers["x-forwarded-for"]?.split(",")[0] || req.socket.remoteAddress || "?").trim();
+    // req.ip (مع trust proxy) مش أول قيمة في X-Forwarded-For — دي العميل يقدر يزوّرها ويعدّي الحد
+    const ip = req.ip || req.socket.remoteAddress || "?";
     const key = `${bucket}:${ip}`;
     const nowMs = Date.now();
     let entry = rlBuckets.get(key);
@@ -290,6 +311,7 @@ function buildAskContext(userId, scope, date, from, to) {
 export function startServer() {
   const app = express();
   app.disable("x-powered-by");
+  app.set("trust proxy", "loopback"); // نصدّق nginx اللي على نفس السيرفر بس
 
   // هيدرات أمان أساسية على كل الردود
   app.use((req, res, next) => {
@@ -297,6 +319,8 @@ export function startServer() {
     res.setHeader("X-Frame-Options", "SAMEORIGIN");
     res.setHeader("Referrer-Policy", "same-origin");
     res.setHeader("Permissions-Policy", "microphone=(self), camera=()");
+    if (req.secure) res.setHeader("Strict-Transport-Security", "max-age=31536000");
+    if (req.path.startsWith("/api/")) res.setHeader("Cache-Control", "no-store");
     next();
   });
 
@@ -323,12 +347,15 @@ export function startServer() {
   // JSON صغيرة للـ API العادي؛ الصوت ليه parser منفصل (raw) في endpoint بتاعه
   app.use(express.json({ limit: "64kb" }));
 
-  function openSession(res, userId, remember) {
-    const token = newSession(userId);
+  const secureFlag = (req) => (req.secure ? "; Secure" : "");
+  const DUMMY_HASH = hashPassword(crypto.randomBytes(16).toString("hex"));
+
+  function openSession(req, res, user, remember) {
+    const token = newSession(user);
     const maxAge = remember === false ? "" : `; Max-Age=${30 * 86400}`;
     res.setHeader(
       "Set-Cookie",
-      `dawenli_session=${token}; HttpOnly; SameSite=Strict; Path=/${maxAge}`
+      `dawenli_session=${token}; HttpOnly; SameSite=Strict; Path=/${maxAge}${secureFlag(req)}`
     );
   }
 
@@ -338,34 +365,45 @@ export function startServer() {
     console.log("👤 اتعمل أدمن افتراضي: admin (الباسورد = DASHBOARD_PASSWORD) — غيّره بعد أول دخول");
   }
 
-  function openAdminSession(res, adminId, remember) {
+  function openAdminSession(req, res, adminId, remember) {
     const token = newAdminSession(adminId);
     const maxAge = remember === false ? "" : `; Max-Age=${30 * 86400}`;
-    res.setHeader("Set-Cookie", `dawenli_admin=${token}; HttpOnly; SameSite=Strict; Path=/${maxAge}`);
+    res.setHeader("Set-Cookie", `dawenli_admin=${token}; HttpOnly; SameSite=Strict; Path=/${maxAge}${secureFlag(req)}`);
   }
 
   // دخول المستخدمين: إيميل + باسورد (مفيش أدمن هنا)
   app.post("/api/login", loginLimiter, (req, res) => {
     const { email, password, remember } = req.body || {};
-    let userId = null;
-    if (email && password) {
-      const user = getUserByEmail(email);
-      if (user?.password_hash && verifyPassword(password, user.password_hash)) userId = user.id;
+    const user = email && password ? getUserByEmail(email) : null;
+    // بنحسب الـ hash في كل الحالات عشان وقت الرد مايكشفش الإيميل موجود ولا لأ
+    const pwOk = verifyPassword(password || "", user?.password_hash || DUMMY_HASH);
+    if (!user?.password_hash || !pwOk || !userAllowed(user.id)) {
+      console.warn(`🔒 محاولة دخول فاشلة من ${req.ip}`);
+      return res.status(401).json({ ok: false, error: "بيانات الدخول غلط" });
     }
-    if (!userId) return res.status(401).json({ ok: false, error: "بيانات الدخول غلط" });
-    openSession(res, userId, remember);
+    // كلمة سر اتوقفت (اتكشفت مثلًا) — لازم تتغيّر من السيرفر بـ scripts/reset-password.js
+    if (getSetting(`pw_blocked:${user.id}`))
+      return res.status(403).json({ ok: false, error: "كلمة السر دي اتوقفت لأسباب أمان — لازم تتغيّر من السيرفر الأول" });
+    openSession(req, res, user, remember);
+    notifyUser(user.id, {
+      title: "🔐 دخول جديد على حسابك",
+      body: `${deviceName(req)} — ${req.ip}. لو مش انت، غيّر كلمة السر فورًا.`,
+      url: "/",
+      icon: "🔐",
+    }).catch(() => {});
     return res.json({ ok: true });
   });
 
   /* ===== دخول الأدمن (منفصل) ===== */
   app.post("/api/admin/login", loginLimiter, (req, res) => {
+    if (config.singleUserId) return res.status(404).json({ ok: false, error: "مش موجود" });
     const { username, password, remember } = req.body || {};
     const admin = getAdminByUsername(username);
     if (!admin || !verifyPassword(password || "", admin.password_hash)) {
       return res.status(401).json({ ok: false, error: "اسم المستخدم أو كلمة السر غلط" });
     }
     touchAdminLogin(admin.id);
-    openAdminSession(res, admin.id, remember);
+    openAdminSession(req, res, admin.id, remember);
     return res.json({ ok: true });
   });
   app.post("/api/admin/logout", (req, res) => {
@@ -448,6 +486,7 @@ export function startServer() {
 
   /* ===== صفحات الأدمن ===== */
   app.get(["/admin/login", "/admin-login.html"], (req, res) => {
+    if (config.singleUserId) return res.redirect("/login");
     if (sessionAdmin(req)) return res.redirect("/admin");
     res.sendFile(join(publicDir, "admin-login.html"));
   });
@@ -597,7 +636,7 @@ export function startServer() {
     const { name, email, password } = req.body || {};
     const cleanEmail = String(email || "").trim().toLowerCase();
     if (!/^\S+@\S+\.\S+$/.test(cleanEmail)) return res.status(400).json({ error: "اكتب إيميل صحيح" });
-    if (!password || String(password).length < 6) return res.status(400).json({ error: "كلمة السر لازم ٦ حروف على الأقل" });
+    if (!password || String(password).length < 12) return res.status(400).json({ error: "كلمة السر لازم ١٢ حرف على الأقل" });
     const user = createEmailUser({
       name: String(name || "").trim() || null,
       email: cleanEmail,
@@ -1570,7 +1609,7 @@ export function startServer() {
     res.status(status).json({ error: status === 413 ? "الملف كبير جدًا (الحد ١٢ ميجا)" : "حصل خطأ في الخادم" });
   });
 
-  app.listen(config.port, () =>
-    console.log(`📊 الداشبورد شغّال على http://localhost:${config.port}`)
-  );
+  const ready = () => console.log(`📊 الداشبورد شغّال على http://localhost:${config.port}`);
+  if (config.host) app.listen(config.port, config.host, ready);
+  else app.listen(config.port, ready);
 }

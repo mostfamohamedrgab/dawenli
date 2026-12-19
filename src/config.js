@@ -14,6 +14,10 @@ export const config = {
   ttsModel: process.env.OPENAI_TTS_MODEL || "tts-1",
   ttsVoice: process.env.OPENAI_TTS_VOICE || "alloy",
   port: Number(process.env.PORT || 3000),
+  // ورا nginx حط HOST=127.0.0.1 عشان البورت مايتفتحش للإنترنت مباشرة
+  host: process.env.HOST || "",
+  // وضع الحساب الواحد: الـ id ده بس يقدر يدخل، ولوحة الأدمن بتتقفل (فاضي = الوضع العادي)
+  singleUserId: Number(process.env.SINGLE_USER_ID || 0),
   dashboardPassword: process.env.DASHBOARD_PASSWORD || "change-me",
   dbPath: process.env.DB_PATH || "./data/dawenli.db",
   // مواعيد المبادرة (بتوقيت القاهرة)

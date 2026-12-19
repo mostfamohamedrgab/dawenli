@@ -1,85 +1,70 @@
-// سكربت إداري: إعادة تعيين كلمة سر مستخدم على السيرفر.
-// بيفتح الداتابيز مباشرةً ويحدّث password_hash بنفس صيغة scrypt اللي في src/server.js.
+// سكربت إداري: تغيير كلمة سر مستخدم على السيرفر.
+// كلمة السر بتتكتب مخفية وقت التشغيل — مش في الأمر — عشان ماتتحفظش في سجل الأوامر ولا تظهر على الشاشة.
 //
-// الاستخدام (تشغّله جوه مجلد المشروع على السيرفر):
-//   node scripts/reset-password.js                       → يعرض كل المستخدمين (id, name, email)
-//   node scripts/reset-password.js <email> <new-password> → يغيّر باسورد المستخدم ده
-//   node scripts/reset-password.js --owner <new-password> → يغيّر باسورد صاحب المنصة (is_owner=1)
+// الاستخدام (جوه مجلد المشروع على السيرفر):
+//   node scripts/reset-password.js            → يعرض المستخدمين
+//   node scripts/reset-password.js --owner    → يغيّر كلمة سر صاحب المنصة
+//   node scripts/reset-password.js <email>    → يغيّر كلمة سر مستخدم معيّن
 //
-// مثال: node scripts/reset-password.js --owner 0127533566
+// التغيير بيطرد كل الأجهزة المفتوحة على الحساب لوحده (مش محتاج restart).
 
 import Database from "better-sqlite3";
 import crypto from "node:crypto";
+import readline from "node:readline";
+import { Writable } from "node:stream";
 import "dotenv/config";
 
-const dbPath = process.env.DB_PATH || "./data/dawenli.db";
-const db = new Database(dbPath);
+const MIN = 12;
+const db = new Database(process.env.DB_PATH || "./data/dawenli.db", { fileMustExist: true });
 
-// نفس صيغة src/server.js بالظبط: "salt:hash" — scrypt، keylen=64
+// نفس صيغة src/server.js: "salt:hash" — scrypt، keylen=64
+const scrypt = (pw, salt) => crypto.scryptSync(String(pw), salt, 64);
 function hashPassword(pw) {
   const salt = crypto.randomBytes(16).toString("hex");
-  const hash = crypto.scryptSync(String(pw), salt, 64).toString("hex");
-  return `${salt}:${hash}`;
+  return `${salt}:${scrypt(pw, salt).toString("hex")}`;
+}
+function samePassword(pw, stored) {
+  const [salt, hash] = String(stored || "").split(":");
+  return !!hash && crypto.timingSafeEqual(Buffer.from(hash, "hex"), scrypt(pw, salt));
+}
+function fail(msg) {
+  console.error(`❌ ${msg}`);
+  process.exit(1);
 }
 
-function listUsers() {
-  const rows = db
-    .prepare(`SELECT id, name, email, is_owner, last_seen, (password_hash IS NOT NULL) AS has_pw FROM users ORDER BY id`)
-    .all();
-  console.table(rows);
-  return rows;
-}
-
-const [target, newPassword] = process.argv.slice(2);
-
-// من غير معطيات → اعرض المستخدمين وبس
+const [target, extra] = process.argv.slice(2);
 if (!target) {
-  console.log(`\n📂 الداتابيز: ${dbPath}\n`);
-  console.log("المستخدمين الموجودين:\n");
-  listUsers();
-  console.log(`\nالاستخدام:\n  node scripts/reset-password.js <email> <new-password>\n  node scripts/reset-password.js --owner <new-password>\n`);
+  console.table(db.prepare(`SELECT id, name, email, is_owner, last_seen FROM users ORDER BY id`).all());
+  console.log("الاستخدام: node scripts/reset-password.js --owner   أو   node scripts/reset-password.js <email>");
   process.exit(0);
 }
+if (extra) fail("ماتكتبش كلمة السر في الأمر نفسه — شغّله من غيرها وهيسألك عليها.");
 
-if (!newPassword || String(newPassword).length < 6) {
-  console.error("❌ لازم تكتب كلمة سر جديدة (٦ حروف على الأقل).");
-  console.error("   مثال: node scripts/reset-password.js --owner 0127533566");
-  process.exit(1);
+const user =
+  target === "--owner"
+    ? db.prepare(`SELECT * FROM users WHERE is_owner = 1 AND email IS NOT NULL ORDER BY id LIMIT 1`).get()
+    : db.prepare(`SELECT * FROM users WHERE email = ?`).get(target.trim().toLowerCase());
+if (!user) fail("المستخدم ده مش موجود.");
+
+const muted = new Writable({ write: (_c, _e, cb) => cb() });
+const rl = readline.createInterface({ input: process.stdin, output: muted, terminal: !!process.stdin.isTTY });
+const lines = rl[Symbol.asyncIterator]();
+async function ask(label) {
+  process.stdout.write(label);
+  const { value } = await lines.next();
+  process.stdout.write("\n");
+  return value ?? "";
 }
 
-// نلاقي المستخدم: --owner أو بالإيميل
-let user;
-if (target === "--owner") {
-  user = db.prepare(`SELECT * FROM users WHERE is_owner = 1 ORDER BY id LIMIT 1`).get();
-  if (!user) {
-    console.error("❌ مفيش حساب owner (is_owner=1) في الداتابيز.");
-    process.exit(1);
-  }
-} else {
-  const email = String(target).trim().toLowerCase();
-  user = db.prepare(`SELECT * FROM users WHERE email = ?`).get(email);
-  if (!user) {
-    console.error(`❌ مفيش مستخدم بالإيميل ده: ${email}\n   دي قائمة المستخدمين:`);
-    listUsers();
-    process.exit(1);
-  }
-}
+console.log(`الحساب: ${user.name || "-"} (${user.email}) — الكتابة مش هتظهر على الشاشة، ده طبيعي.`);
+const pw = await ask(`كلمة السر الجديدة (${MIN} حرف على الأقل): `);
+if (pw.length < MIN) fail(`قصيرة — لازم ${MIN} حرف على الأقل. ماتغيّرش حاجة.`);
+if (samePassword(pw, user.password_hash)) fail("دي نفس كلمة السر القديمة. ماتغيّرش حاجة.");
+if ((await ask("اكتبها تاني للتأكيد: ")) !== pw) fail("الاتنين مش زي بعض. ماتغيّرش حاجة.");
+rl.close();
 
-const newHash = hashPassword(newPassword);
-const info = db
-  .prepare(`UPDATE users SET password_hash = ? WHERE id = ?`)
-  .run(newHash, user.id);
-
-if (info.changes === 1) {
-  console.log(`\n✅ اتغيّرت كلمة السر بنجاح.\n`);
-  console.log(`   المستخدم : ${user.name || "(بدون اسم)"} (id=${user.id})`);
-  console.log(`   الإيميل  : ${user.email || "(مفيش إيميل — مش هينفع تسجّل دخول بإيميل)"}`);
-  console.log(`   الباسورد : ${newPassword}`);
-  console.log(`\n🔐 ادخل من صفحة الدخول بالإيميل + الباسورد دول.`);
-  if (!user.email) {
-    console.log(`⚠️  الحساب ده ملوش إيميل، فالدخول بالإيميل مش هيشتغل. لازم تحط إيميل للحساب الأول.`);
-  }
-} else {
-  console.error("❌ معرفتش أحدّث — مفيش صف اتغيّر.");
-  process.exit(1);
-}
+db.transaction(() => {
+  db.prepare(`UPDATE users SET password_hash = ? WHERE id = ?`).run(hashPassword(pw), user.id);
+  db.prepare(`DELETE FROM app_settings WHERE key = ?`).run(`pw_blocked:${user.id}`);
+})();
+console.log("✅ كلمة السر اتغيّرت، وكل الأجهزة القديمة خرجت. ادخل بالجديدة.");
