@@ -117,6 +117,7 @@ import {
   getAssetMarket,
   setAssetMarket,
   getSetting,
+  setSetting,
 } from "./db.js";
 import { pushEnabled, vapidPublicKey, sendPushToUser, notifyUser } from "./push.js";
 import { analyzeEntries, doctorReport, unifiedReport, transcribe, PRICING, chatAboutJournal, classifyImage, textToSpeech, PROVIDERS, aiSettings, saveAiSettings, aiConfigured, aiErrorMessage, refreshAi, chatModel } from "./openai.js";
@@ -392,6 +393,48 @@ export function startServer() {
       icon: "🔐",
     }).catch(() => {});
     return res.json({ ok: true });
+  });
+
+  /* ===== رابط دخول لمرة واحدة (بيتعمل من السيرفر بس: scripts/login-link.js) ===== */
+  function loginLinkUser(token) {
+    let link;
+    try { link = JSON.parse(getSetting("login_link") || "null"); } catch { return null; }
+    if (!link || !(Date.now() < link.expiresAt)) return null;
+    const hash = crypto.createHash("sha256").update(String(token)).digest();
+    const stored = Buffer.from(String(link.hash), "hex");
+    if (stored.length !== hash.length || !crypto.timingSafeEqual(stored, hash)) return null;
+    const user = getUserById(link.userId);
+    return user && userAllowed(user.id) ? user : null;
+  }
+  const loginLinkPage = (body) => `<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>دوّنلي — دخول</title>
+<style>body{margin:0;min-height:100vh;display:grid;place-items:center;font-family:system-ui,Tahoma,sans-serif;background:#f5f5f7;color:#1d1d1f}
+main{background:#fff;border-radius:20px;padding:36px 28px;width:min(340px,86vw);text-align:center;box-shadow:0 10px 40px #0001}
+h1{font-size:22px;margin:0 0 10px}p{color:#6e6e73;line-height:1.7;margin:0 0 22px}
+button,a{display:block;width:100%;box-sizing:border-box;padding:14px;border:0;border-radius:12px;background:#4f46e5;color:#fff;font:600 17px inherit;font-family:inherit;text-decoration:none;cursor:pointer}</style>
+</head><body><main>${body}</main></body></html>`;
+  const loginLinkDead = (res) =>
+    res.status(410).send(loginLinkPage(`<h1>الرابط ده مش شغّال</h1><p>يا إمّا اتستعمل قبل كده أو وقته خلص.</p><a href="/login">صفحة الدخول</a>`));
+
+  // GET بيعرض زرار بس ومابيستهلكش الرابط — عشان معاينة الروابط في الشات ماتحرقوش
+  app.get("/login-link/:token", loginLimiter, (req, res) => {
+    res.set({ "Cache-Control": "no-store", "Referrer-Policy": "no-referrer" });
+    if (!loginLinkUser(req.params.token)) return loginLinkDead(res);
+    res.send(loginLinkPage(`<h1>أهلًا بيك في دوّنلي</h1><p>الرابط ده بيشتغل مرة واحدة بس.</p><form method="post"><button>ادخل على حسابي</button></form>`));
+  });
+  app.post("/login-link/:token", loginLimiter, (req, res) => {
+    res.set({ "Cache-Control": "no-store", "Referrer-Policy": "no-referrer" });
+    const user = loginLinkUser(req.params.token);
+    if (!user) return loginLinkDead(res);
+    setSetting("login_link", null); // اتستعمل خلاص
+    openSession(req, res, user, true);
+    notifyUser(user.id, {
+      title: "🔐 دخول جديد على حسابك",
+      body: `برابط دخول — ${deviceName(req)} — ${req.ip}. لو مش انت، غيّر كلمة السر فورًا.`,
+      url: "/",
+      icon: "🔐",
+    }).catch(() => {});
+    res.redirect(303, "/");
   });
 
   /* ===== دخول الأدمن (منفصل) ===== */
