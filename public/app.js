@@ -114,7 +114,8 @@ function weekStartISO() {
   const d = new Date(TODAY() + "T00:00:00");
   const back = (d.getDay() + 1) % 7; // السبت=0 رجوع، الأحد=1 ... الجمعة=6
   d.setDate(d.getDate() - back);
-  return d.toISOString().slice(0, 10);
+  // بالتاريخ المحلي — toISOString بيرجّع يوم لورا (الجمعة) في توقيت مصر
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
 // عرض تقارير الموديل: عناوين ## وبولد **
 function renderRich(text) {
@@ -1119,8 +1120,7 @@ function renderOverview() {
   const topGoal = [...state.goals].filter((g) => g.target).sort((a, b) => (b.current / b.target) - (a.current / a.target))[0] || state.goals[0];
   const monthStart = TODAY().slice(0, 8) + "01";
   const monthFin = state.finance.filter((f) => f.entry_date >= monthStart);
-  const isEGP = (f) => !f.currency || f.currency === "جنيه";
-  const mExpense = monthFin.filter((f) => isSpend(f) && isEGP(f)).reduce((a, f) => a + f.amount, 0);
+  const mExpense = finSum(monthFin.filter(isSpend));
 
   const worlds = [
     {
@@ -1793,11 +1793,16 @@ $("metricForm")?.addEventListener("submit", async (e) => {
 /* ===================== الفلوس ===================== */
 // تحويل أي عملية لقيمتها بالجنيه بسعر اليوم (للدخل/التجميع) — بيستخدم أسعار السوق المحمّلة
 const FIN_CUR_CODE = { "دولار": "USD", "يورو": "EUR", "ريال": "SAR", "درهم": "AED", "إسترليني": "GBP" };
+const FIN_FALLBACK_RATES = { USD: 50, EUR: 54, SAR: 13.3333, AED: 13.6147, GBP: 63 }; // نفس أسعار السيرفر — لو سعر اليوم ماتحمّلش
 function finToEgp(f) {
-  if (!f.currency || f.currency === "جنيه" || f.currency === "EGP") return f.amount;
-  const rate = ((state.market || {}).rates || {})[FIN_CUR_CODE[f.currency] || f.currency];
-  return rate ? f.amount * rate : f.amount; // لو السعر مش متوفّر، نحسبه بقيمته (نادر)
+  const amount = Number(f.amount) || 0;
+  if (!f.currency || f.currency === "جنيه" || f.currency === "EGP") return amount;
+  const code = FIN_CUR_CODE[f.currency] || f.currency;
+  const rate = ((state.market || {}).rates || {})[code] || FIN_FALLBACK_RATES[code];
+  return rate ? amount * rate : amount;
 }
+// مجموع عمليات بكل العملات، محوّل للجنيه — أي إجمالي في صفحة الفلوس بيعدّي من هنا
+const finSum = (rows) => Math.round(rows.reduce((a, f) => a + finToEgp(f), 0));
 // الفترة المطبّقة على «الفلوس بتروح فين» وقايمة العمليات (شهر مختار من «دخلك شهريًا» يغلب)
 const FIN_PERIODS = [["month", "الشهر ده"], ["3m", "آخر ٣ شهور"], ["year", "السنة دي"], ["all", "الكل"]];
 function finPeriodRange() {
@@ -1826,19 +1831,24 @@ window.setFinPeriod = setFinPeriod;
 
 function renderFinancesPage() {
   const data = state.finance;
-  const isEGP = (f) => !f.currency || f.currency === "جنيه";
   const week = lastNDays(7); // للأعمدة اليومية
-  // الشهر اللي بنعرضه: المختار من «دخلك شهريًا» أو الحالي
+  // فترة واحدة للصفحة كلها: الكروت و«بتروح فين» وقايمة العمليات بيقروا نفس الأرقام
+  const pr = finPeriodRange();
+  const inSel = (f) => inFinPeriod(f, pr);
   const curMonthKey = TODAY().slice(0, 7);
-  const selMonth = state.finMonth || curMonthKey, isCur = selMonth === curMonthKey;
-  const monthStart = selMonth + "-01", monthEnd = selMonth + "-31";
-  const inSel = (f) => f.entry_date >= monthStart && f.entry_date <= monthEnd;
+  const selMonth = state.finMonth || curMonthKey;
+  const isCur = state.finMonth ? state.finMonth === curMonthKey : (state.finPeriod || "month") === "month";
   const weekStart = weekStartISO(); // من أول الأسبوع (السبت) مش آخر ٧ أيام
-  const weekExpense = data.filter((f) => isSpend(f) && f.entry_date >= weekStart && isEGP(f)).reduce((a, f) => a + f.amount, 0);
-  const mExpense = data.filter((f) => isSpend(f) && inSel(f) && isEGP(f)).reduce((a, f) => a + f.amount, 0);
-  const [sy, sm] = selMonth.split("-").map(Number);
-  const dayOfMonth = isCur ? Math.max(1, Number(TODAY().slice(8, 10))) : new Date(sy, sm, 0).getDate();
-  const avgDay = Math.round(mExpense / dayOfMonth);
+  const weekExpense = finSum(data.filter((f) => isSpend(f) && f.entry_date >= weekStart));
+  const mExpense = finSum(data.filter((f) => isSpend(f) && inSel(f)));
+  // أيام الفترة الفعلية: من أول عملية متسجّلة (لو الفترة بادئة قبلها) لحد النهاردة
+  const firstDate = data.reduce((m, f) => (f.entry_date && f.entry_date < m ? f.entry_date : m), TODAY());
+  const dFrom = pr.from > firstDate ? pr.from : firstDate;
+  const [ey, em] = (pr.to || TODAY()).split("-").map(Number);
+  const periodEnd = `${(pr.to || TODAY()).slice(0, 7)}-${String(new Date(ey, em, 0).getDate()).padStart(2, "0")}`;
+  const dTo = pr.to && periodEnd < TODAY() ? periodEnd : TODAY();
+  const periodDays = Math.max(1, Math.round((Date.parse(dTo) - Date.parse(dFrom)) / 86400000) + 1);
+  const avgDay = Math.round(mExpense / periodDays);
 
   // ===== الدخل: محوّل للجنيه بسعر اليوم + تجميع شهري للمقارنة =====
   const incomeByMonth = {};
@@ -1853,30 +1863,33 @@ function renderFinancesPage() {
     if (mk) expenseByMonth[mk] = (expenseByMonth[mk] || 0) + finToEgp(f);
   }
   // اللي اتحوّل لأصول (دهب/دولار…) في الشهر — بيبان لوحده ومش محسوب صرف
-  const mSaved = Math.round(data.filter((f) => isSaving(f) && inSel(f)).reduce((a, f) => a + finToEgp(f), 0));
+  const mSaved = finSum(data.filter((f) => isSaving(f) && inSel(f)));
   const savedTxt = mSaved ? ` · 🏦 ادّخرت ${arNum(mSaved)}` : "";
-  const monthIncome = Math.round(incomeByMonth[selMonth] || 0);
-  const monthNet = Math.round((incomeByMonth[selMonth] || 0) - (expenseByMonth[selMonth] || 0));
-  const mName = isCur ? "الشهر" : monthShortKey(selMonth) + " " + sy;
+  const incRows = data.filter((f) => f.direction === "income" && inSel(f));
+  const monthIncome = finSum(incRows);
+  const monthNet = monthIncome - mExpense;
+  const mName = isCur ? "الشهر" : state.finMonth ? pr.label : { "3m": "آخر ٣ شهور", year: "السنة دي", all: "" }[state.finPeriod];
+  const isAll = !state.finMonth && state.finPeriod === "all";
   const CUR_NAME = { USD: "دولار", "دولار": "دولار", EUR: "يورو", "يورو": "يورو", SAR: "ريال", AED: "درهم", GBP: "إسترليني", EGP: "جنيه", "جنيه": "جنيه" };
   const incCur = {};
-  for (const f of data.filter((f) => f.direction === "income" && (f.entry_date || "").slice(0, 7) === selMonth)) {
-    const cu = CUR_NAME[f.currency] || f.currency || "جنيه"; incCur[cu] = (incCur[cu] || 0) + f.amount;
+  for (const f of incRows) {
+    const cu = CUR_NAME[f.currency] || f.currency || "جنيه"; incCur[cu] = (incCur[cu] || 0) + (Number(f.amount) || 0);
   }
   const incCurStr = Object.entries(incCur).map(([cu, v]) => `${arNum(v)} ${cu}`).join(" · ");
 
-  const netCard = { label: `صافي ${mName}`, value: (monthNet < 0 ? "-" : "") + arNum(Math.abs(monthNet)), unit: MONEY, ico: "📈", delta: "الدخل − كل المصاريف" + savedTxt, trend: monthNet >= 0 ? "pos" : "" };
+  const netCard = { label: isAll ? "الصافي الكلي" : `صافي ${mName}`, value: (monthNet < 0 ? "-" : "") + arNum(Math.abs(monthNet)), unit: MONEY, ico: "📈", delta: "الدخل − كل المصاريف" + (isCur ? savedTxt : ""), trend: monthNet >= 0 ? "pos" : "" };
   $("finStats").innerHTML = (isCur ? [
     { label: "دخل الشهر", value: arNum(monthIncome), unit: MONEY, ico: "💰", delta: incCurStr || "مفيش دخل لسه", trend: "pos" },
     { label: "مصاريف الأسبوع", value: arNum(weekExpense), unit: MONEY, ico: "💸", delta: "من أول الأسبوع (السبت)", trend: "" },
-    { label: "مصاريف الشهر", value: arNum(mExpense), unit: MONEY, ico: "🧾", delta: "من يوم ١ في الشهر", trend: "" },
+    { label: "مصاريف الشهر", value: arNum(mExpense), unit: MONEY, ico: "🧾", delta: "من يوم ١ في الشهر — من غير الادخار", trend: "" },
     netCard,
-    { label: "متوسط اليوم", value: arNum(avgDay), unit: MONEY, ico: "📊", delta: "في المتوسط", trend: "" },
+    { label: "متوسط اليوم", value: arNum(avgDay), unit: MONEY, ico: "📊", delta: `على ${arNum(periodDays)} يوم`, trend: "" },
   ] : [
-    { label: `دخل ${mName}`, value: arNum(monthIncome), unit: MONEY, ico: "💰", delta: incCurStr || "مفيش دخل", trend: "pos" },
-    { label: `مصاريف ${mName}`, value: arNum(mExpense), unit: MONEY, ico: "🧾", delta: "الشهر كله", trend: "" },
+    { label: isAll ? "الدخل الكلي" : `دخل ${mName}`, value: arNum(monthIncome), unit: MONEY, ico: "💰", delta: incCurStr || "مفيش دخل", trend: "pos" },
+    { label: isAll ? "المصاريف الكلية" : `مصاريف ${mName}`, value: arNum(mExpense), unit: MONEY, ico: "🧾", delta: `${state.finMonth ? "الشهر كله" : `من ${fmtShort(dFrom)}`} — من غير الادخار`, trend: "" },
+    { label: isAll ? "الادخار الكلي" : `ادخار ${mName}`, value: arNum(mSaved), unit: MONEY, ico: "🏦", delta: "اتحوّل لأصول — مش محسوب صرف", trend: "" },
     netCard,
-    { label: "متوسط اليوم", value: arNum(avgDay), unit: MONEY, ico: "📊", delta: `على ${arNum(dayOfMonth)} يوم`, trend: "" },
+    { label: "متوسط صرف اليوم", value: arNum(avgDay), unit: MONEY, ico: "📊", delta: `على ${arNum(periodDays)} يوم`, trend: "" },
   ]).map((s) => `
     <div class="stat-card finances">
       <div class="sc-top"><span class="sc-ico">${s.ico}</span><span class="sc-label">${s.label}</span></div>
@@ -1886,23 +1899,22 @@ function renderFinancesPage() {
   renderFinIncome(incomeByMonth, curMonthKey, selMonth, expenseByMonth);
 
   // الفلوس بتروح فين — بنود المصاريف في الفترة المختارة (افتراضي: الشهر الحالي من يوم ١) كـ boxes
-  const pr = finPeriodRange();
   if ($("finPeriodBar")) $("finPeriodBar").innerHTML = FIN_PERIODS.map(([k, t]) =>
     `<button type="button" class="seg-btn" data-active="${!state.finMonth && state.finPeriod === k}" onclick="setFinPeriod('${k}')">${t}</button>`).join("")
     + (state.finMonth ? `<button type="button" class="seg-btn" data-active="true" title="شهر مختار من «دخلك شهريًا»">${pr.label}</button>` : "");
   const byCatMonth = {};
-  for (const f of data.filter((f) => isSpend(f) && inFinPeriod(f, pr) && isEGP(f))) {
+  for (const f of data.filter((f) => isSpend(f) && inSel(f))) {
     const c = f.category || "أخرى";
-    byCatMonth[c] = (byCatMonth[c] || 0) + f.amount;
+    byCatMonth[c] = (byCatMonth[c] || 0) + finToEgp(f);
   }
   const catRows = Object.entries(byCatMonth).sort((a, b) => b[1] - a[1]);
-  const catTotal = catRows.reduce((a, [, v]) => a + v, 0);
-  if ($("finCatMonth")) $("finCatMonth").textContent = `${pr.label} · إجمالي ${arNum(catTotal)} ${MONEY}`;
+  const catTotal = mExpense; // نفس رقم كارت المصاريف فوق بالظبط
+  if ($("finCatMonth")) $("finCatMonth").textContent = `${pr.label} · إجمالي ${arNum(catTotal)} ${MONEY}${mSaved ? ` · من غير ادخار ${arNum(mSaved)}` : ""}`;
   if ($("finCatBoxes")) {
     $("finCatBoxes").innerHTML = catRows.length
       ? catRows.map(([c, v]) => {
           const pct = catTotal ? Math.round((v / catTotal) * 100) : 0;
-          return `<div class="cat-box" data-cat="${escAttr(c)}" title="اضغط تفلتر على ${escAttr(c)}"><span class="cb-ico">${CAT_ICONS[c] || "📦"}</span><span class="cb-cat">${escapeHtml(c)}</span><b class="cb-val">${arNum(v)} ${MONEY}</b><span class="cb-pct">${arNum(pct)}٪ من الصرف</span></div>`;
+          return `<div class="cat-box" data-cat="${escAttr(c)}" title="اضغط تفلتر على ${escAttr(c)}"><span class="cb-ico">${CAT_ICONS[c] || "📦"}</span><span class="cb-cat">${escapeHtml(c)}</span><b class="cb-val">${arNum(Math.round(v))} ${MONEY}</b><span class="cb-pct">${arNum(pct)}٪ من الصرف</span></div>`;
         }).join("")
       : `<span class="muted" style="font-size:var(--text-sm)">مفيش مصاريف في الفترة دي.</span>`;
   }
@@ -1910,16 +1922,16 @@ function renderFinancesPage() {
   // أعمدة الأسبوع — مرسومة باليد على canvas
   const weekData = week.map((d) => ({
     label: DAY_LETTER[new Date(d + "T00:00:00").getDay()],
-    value: data.filter((f) => f.entry_date === d && isSpend(f) && isEGP(f)).reduce((a, f) => a + f.amount, 0),
+    value: finSum(data.filter((f) => f.entry_date === d && isSpend(f))),
   }));
   drawSketchBars($("finBars"), weekData, "finances", 200);
 
   // على إيه بتصرف — آخر ٣٠ يوم
   const month = lastNDays(30);
   const byCat = {};
-  for (const f of data.filter((f) => isSpend(f) && month.includes(f.entry_date) && isEGP(f))) {
+  for (const f of data.filter((f) => isSpend(f) && month.includes(f.entry_date))) {
     const c = f.category || "أخرى";
-    byCat[c] = (byCat[c] || 0) + f.amount;
+    byCat[c] = (byCat[c] || 0) + finToEgp(f);
   }
   const rows = Object.entries(byCat).sort((a, b) => b[1] - a[1]).slice(0, 7);
   const total = rows.reduce((a, [, v]) => a + v, 0);
@@ -1930,7 +1942,7 @@ function renderFinancesPage() {
         return `<div class="cat-bar ${accents[i] || ""}" data-cat="${escapeHtml(c)}" style="cursor:pointer" title="دوس تشوف عمليات ${escapeHtml(c)}">
           <div class="cb-top">
             <span>${CAT_ICONS[c] || "📦"} ${escapeHtml(c)}</span>
-            <span class="cb-amount">${arNum(v)} ${MONEY} · ${arNum(pct)}٪</span>
+            <span class="cb-amount">${arNum(Math.round(v))} ${MONEY} · ${arNum(pct)}٪</span>
           </div>
           <div class="cb-track"><div class="cb-fill" style="width:${pct}%"></div></div>
         </div>`;
@@ -2030,9 +2042,9 @@ function renderFinList() {
   if (!el) return;
   const all = applyFinFilter();
   const shown = all.slice(0, state.finFilter.limit);
-  const exp = all.filter(isSpend).reduce((a, r) => a + r.amount, 0);
-  const sav = all.filter(isSaving).reduce((a, r) => a + r.amount, 0);
-  const inc = all.filter((r) => r.direction === "income").reduce((a, r) => a + r.amount, 0);
+  const exp = finSum(all.filter(isSpend));
+  const sav = finSum(all.filter(isSaving));
+  const inc = finSum(all.filter((r) => r.direction === "income"));
   const meta = $("finFilterMeta");
   if ($("finFilterPeriod")) $("finFilterPeriod").value = state.finMonth ? "sel" : state.finPeriod;
   if (meta) meta.innerHTML = all.length ? `${finPeriodRange().label} · ${arNum(all.length)} عملية · صرف ${arNum(exp)} ${MONEY}${sav ? ` · 🏦 ادخار ${arNum(sav)} ${MONEY}` : ""}${inc ? ` · دخل ${arNum(inc)} ${MONEY}` : ""}` : "";
@@ -2069,9 +2081,7 @@ function renderBudget() {
   const b = state.finBudget || {};
   const monthStr = TODAY().slice(0, 7);
   const monthStart = monthStr + "-01";
-  const isEGP = (f) => !f.currency || f.currency === "جنيه";
-  const monthFin = state.finance.filter((f) => f.entry_date >= monthStart && isEGP(f));
-  const spent = monthFin.filter(isSpend).reduce((a, f) => a + f.amount, 0);
+  const spent = finSum(state.finance.filter((f) => f.entry_date >= monthStart && isSpend(f)));
   // الدخل بيحسب كل العملات محوّلة للجنيه (عشان الدولار يسمع برضه)
   const income = state.finance.filter((f) => f.direction === "income" && f.entry_date >= monthStart).reduce((a, f) => a + finToEgp(f), 0);
   const incomeR = Math.round(income);

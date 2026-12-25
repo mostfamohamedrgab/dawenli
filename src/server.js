@@ -804,7 +804,7 @@ button,a{display:block;width:100%;box-sizing:border-box;padding:14px;border:0;bo
   app.get("/api/finance", (req, res) => {
     const user = gate(req, res);
     if (!user) return;
-    res.json(listFinance(user.id, 500));
+    res.json(listFinance(user.id, 100000)); // كل العمليات — الإجماليات بتتحسب منها في الواجهة
   });
   app.get("/api/health", (req, res) => {
     const user = gate(req, res);
