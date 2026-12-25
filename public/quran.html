@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<title>محفظة القرآن — دوّنلي</title>
+<link rel="icon" href="/assets/logo/dawwenli-mark.svg" type="image/svg+xml" />
+<style>
+  :root{--paper:#F6F1E4;--card:#FFFCF5;--ink:#34302A;--muted:#6E665A;--faint:#9A9082;--line:#DFD7C4;--green:#3E7B5B;--green-soft:#E3EFE6;--red:#B4513F;--red-soft:#F6E3DE;--gold:#A67C2E}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--paper);color:var(--ink);font-family:"Segoe UI",Tahoma,system-ui,sans-serif;font-size:16px;line-height:1.6;padding-bottom:90px}
+  header{display:flex;align-items:center;justify-content:space-between;padding:14px 16px;max-width:900px;margin:auto}
+  header h1{font-size:21px;margin:0}
+  header small{color:var(--muted);display:block;font-size:13px}
+  .link{background:none;border:0;color:var(--muted);font:inherit;font-size:14px;cursor:pointer;text-decoration:underline}
+  main{max-width:900px;margin:auto;padding:0 14px}
+  .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:14px}
+  .stat{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;text-align:center}
+  .stat b{display:block;font-size:22px}
+  .stat span{color:var(--muted);font-size:13px}
+  .stat.red b{color:var(--red)} .stat.green b{color:var(--green)}
+  .bar{display:flex;gap:8px;margin-bottom:10px}
+  .bar input{flex:1}
+  .chips{display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap}
+  .chip{border:1px solid var(--line);background:var(--card);border-radius:20px;padding:5px 14px;font:inherit;font-size:14px;cursor:pointer;color:var(--ink)}
+  .chip.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+  input,select,textarea{width:100%;font:inherit;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:#fff;color:var(--ink)}
+  textarea{min-height:60px;resize:vertical}
+  label{display:block;font-size:14px;color:var(--muted);margin:10px 0 4px}
+  .btn{border:0;border-radius:10px;padding:10px 16px;font:inherit;font-weight:600;cursor:pointer;background:var(--green);color:#fff;white-space:nowrap}
+  .btn.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}
+  .btn.danger{background:transparent;color:var(--red);border:1px solid var(--red-soft)}
+  .btn.small{padding:6px 12px;font-size:14px}
+  .list{display:grid;gap:10px}
+  .st{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;cursor:pointer}
+  .st.off{opacity:.6}
+  .st .top{display:flex;justify-content:space-between;align-items:center;gap:8px}
+  .st h3{margin:0;font-size:17px}
+  .lvl{font-size:12px;background:#EFE8D6;border-radius:20px;padding:2px 10px;color:var(--gold);white-space:nowrap}
+  .st .row{display:flex;flex-wrap:wrap;gap:4px 16px;color:var(--muted);font-size:14px;margin-top:6px}
+  .st .money{display:flex;justify-content:space-between;align-items:center;margin-top:8px;gap:8px}
+  .tag{font-size:14px;font-weight:700;border-radius:8px;padding:3px 10px}
+  .tag.red{background:var(--red-soft);color:var(--red)} .tag.green{background:var(--green-soft);color:var(--green)}
+  .empty{text-align:center;color:var(--muted);padding:40px 10px}
+  .fab{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);box-shadow:0 6px 18px rgba(0,0,0,.18);font-size:17px;padding:13px 26px;border-radius:30px}
+  dialog{border:0;border-radius:16px;padding:0;width:min(460px,94vw);background:var(--card);color:var(--ink)}
+  dialog::backdrop{background:rgba(40,35,28,.45)}
+  .dlg{padding:18px}
+  .dlg h2{margin:0 0 6px;font-size:19px}
+  .two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .actions{display:flex;gap:8px;margin-top:16px;flex-wrap:wrap}
+  .actions .btn{flex:1}
+  .chk{display:flex;align-items:center;gap:8px;margin-top:12px;color:var(--ink)}
+  .chk input{width:auto}
+  .pays{margin-top:12px;border-top:1px solid var(--line)}
+  .pay{display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px dashed var(--line);font-size:15px}
+  .pay small{color:var(--muted)}
+  .x{background:none;border:0;color:var(--red);cursor:pointer;font-size:15px}
+  .info{display:grid;grid-template-columns:1fr 1fr;gap:6px 12px;font-size:15px;margin:10px 0}
+  .info span{color:var(--muted)}
+  .err{color:var(--red);font-size:14px;min-height:20px;margin-top:6px}
+  @media (max-width:520px){.stat b{font-size:18px}.stat span{font-size:12px}}
+</style>
+</head>
+<body>
+<header>
+  <div><h1>📖 محفظة القرآن</h1><small id="who"></small></div>
+  <button class="link" id="logout">خروج</button>
+</header>
+<main>
+  <div class="stats">
+    <div class="stat"><b id="sCount">0</b><span>طالب مشترك</span></div>
+    <div class="stat green"><b id="sMonth">0</b><span>اتدفع الشهر ده</span></div>
+    <div class="stat red"><b id="sRem">0</b><span>فاضل على الطلاب</span></div>
+  </div>
+  <div class="bar"><input id="q" placeholder="🔎 دوّري على طالب بالاسم أو الرقم" /></div>
+  <div class="chips">
+    <button class="chip on" data-f="all">الكل</button>
+    <button class="chip" data-f="owe">عليهم فلوس</button>
+    <button class="chip" data-f="ok">خالصين</button>
+    <button class="chip" data-f="off">موقوفين</button>
+  </div>
+  <div class="list" id="list"></div>
+</main>
+<button class="btn fab" id="addBtn">➕ طالب جديد</button>
+
+<!-- طالب جديد / تعديل -->
+<dialog id="dStudent"><form class="dlg" id="fStudent" method="dialog">
+  <h2 id="dsTitle">طالب جديد</h2>
+  <input type="hidden" name="sid" />
+  <label>اسم الطالب</label><input name="sname" required />
+  <div class="two">
+    <div><label>رقم التليفون</label><input name="phone" inputmode="tel" /></div>
+    <div><label>المستوى</label><input name="level" list="levels" placeholder="مثلًا: جزء عمّ" /></div>
+  </div>
+  <datalist id="levels"><option>نور البيان</option><option>جزء عمّ</option><option>جزء تبارك</option><option>جزء قد سمع</option><option>٥ أجزاء</option><option>١٠ أجزاء</option><option>نص القرآن</option><option>القرآن كامل</option><option>تجويد</option><option>مراجعة</option></datalist>
+  <div class="two">
+    <div><label>الاشتراك في الشهر (جنيه)</label><input name="fee" type="number" min="0" step="any" inputmode="decimal" /></div>
+    <div><label>اشترك امتى</label><input name="joined_at" type="date" /></div>
+  </div>
+  <label>ملاحظات</label><textarea name="note"></textarea>
+  <label class="chk" id="stopWrap"><input type="checkbox" name="stopped" /> الطالب ده موقوف (مابقاش بيحضر)</label>
+  <div class="err" id="dsErr"></div>
+  <div class="actions"><button class="btn" value="save">حفظ</button><button class="btn ghost" value="cancel" formnovalidate>إلغاء</button></div>
+</form></dialog>
+
+<!-- دفعة -->
+<dialog id="dPay"><form class="dlg" id="fPay" method="dialog">
+  <h2>💵 دفعة من <span id="dpName"></span></h2>
+  <input type="hidden" name="student_id" />
+  <div class="two">
+    <div><label>المبلغ (جنيه)</label><input name="amount" type="number" min="0" step="any" inputmode="decimal" required /></div>
+    <div><label>التاريخ</label><input name="paid_at" type="date" /></div>
+  </div>
+  <label>ملاحظة (اختياري)</label><input name="note" placeholder="مثلًا: شهر ٣" />
+  <div class="err" id="dpErr"></div>
+  <div class="actions"><button class="btn" value="save">حفظ الدفعة</button><button class="btn ghost" value="cancel" formnovalidate>إلغاء</button></div>
+</form></dialog>
+
+<!-- تفاصيل طالب -->
+<dialog id="dInfo"><div class="dlg">
+  <h2 id="diName"></h2>
+  <div class="info" id="diInfo"></div>
+  <div class="actions">
+    <button class="btn small" id="diPay">💵 سجّلي دفعة</button>
+    <button class="btn ghost small" id="diEdit">✏️ تعديل</button>
+    <button class="btn danger small" id="diDel">🗑 حذف</button>
+  </div>
+  <div class="pays" id="diPays"></div>
+  <div class="actions"><button class="btn ghost" id="diClose">قفل</button></div>
+</div></dialog>
+
+<script>
+const $ = (s) => document.querySelector(s);
+const fmt = (n) => Number(n || 0).toLocaleString("ar-EG", { maximumFractionDigits: 2 });
+const dt = (s) => s ? new Date(s + "T12:00:00").toLocaleDateString("ar-EG", { day: "numeric", month: "long", year: "numeric" }) : "—";
+const today = () => new Date(Date.now() - new Date().getTimezoneOffset() * 6e4).toISOString().slice(0, 10);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+let S = [], filter = "all", cur = null;
+
+async function api(path, opt = {}) {
+  const r = await fetch(path, { credentials: "same-origin", headers: { "Content-Type": "application/json" }, ...opt });
+  if (r.status === 401) { location.href = "/login"; throw new Error("401"); }
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok || j.ok === false) throw new Error(j.error || "حصلت مشكلة، جرّبي تاني");
+  return j;
+}
+
+async function load() {
+  const d = await api("/api/q/data");
+  S = d.students;
+  $("#who").textContent = d.name ? "أهلًا " + d.name : "";
+  $("#sCount").textContent = fmt(d.summary.students);
+  $("#sMonth").textContent = fmt(d.summary.thisMonth);
+  $("#sRem").textContent = fmt(d.summary.remaining);
+  render();
+}
+
+function render() {
+  const q = $("#q").value.trim();
+  const rows = S.filter((s) => {
+    if (q && !(s.name.includes(q) || (s.phone || "").includes(q))) return false;
+    if (filter === "owe") return s.active && s.remaining > 0;
+    if (filter === "ok") return s.active && s.remaining <= 0;
+    if (filter === "off") return !s.active;
+    return true;
+  });
+  $("#list").innerHTML = rows.length ? rows.map((s) => `
+    <div class="st ${s.active ? "" : "off"}" data-id="${s.id}">
+      <div class="top"><h3>${esc(s.name)}</h3>${s.level ? `<span class="lvl">${esc(s.level)}</span>` : ""}</div>
+      <div class="row"><span>اشترك: ${dt(s.joined_at)}</span><span>الشهر: ${fmt(s.fee)} ج</span><span>دفع: ${fmt(s.paid)} ج</span>${s.active ? "" : "<span>⏸ موقوف</span>"}</div>
+      <div class="money">
+        ${s.remaining > 0 ? `<span class="tag red">فاضل ${fmt(s.remaining)} ج</span>` : `<span class="tag green">خالص ✓${s.extra > 0 ? " (زيادة " + fmt(s.extra) + ")" : ""}</span>`}
+        <span style="color:var(--faint);font-size:13px">آخر دفعة: ${s.last_paid ? dt(s.last_paid) : "لسه"}</span>
+      </div>
+    </div>`).join("") : `<div class="empty">${S.length ? "مفيش طلاب بالشكل ده" : "لسه مفيش طلاب — دوسي «➕ طالب جديد» تحت"}</div>`;
+}
+
+function openStudent(s) {
+  const f = $("#fStudent"); f.reset(); $("#dsErr").textContent = "";
+  $("#dsTitle").textContent = s ? "تعديل " + s.name : "طالب جديد";
+  f.sid.value = s?.id || ""; f.sname.value = s?.name || ""; f.phone.value = s?.phone || ""; f.level.value = s?.level || "";
+  f.fee.value = s?.fee ?? ""; f.joined_at.value = s?.joined_at || today(); f.note.value = s?.note || "";
+  f.stopped.checked = s ? !s.active : false; $("#stopWrap").style.display = s ? "" : "none";
+  $("#dStudent").showModal();
+}
+$("#fStudent").addEventListener("submit", async (e) => {
+  if (e.submitter?.value !== "save") return;
+  e.preventDefault(); const f = e.target;
+  try {
+    await api("/api/q/student", { method: "POST", body: JSON.stringify({ id: f.sid.value || undefined, name: f.sname.value, phone: f.phone.value, level: f.level.value, fee: f.fee.value, joined_at: f.joined_at.value, note: f.note.value, active: !f.stopped.checked }) });
+    $("#dStudent").close(); await load(); if (cur) showInfo(S.find((x) => x.id === cur.id));
+  } catch (err) { $("#dsErr").textContent = err.message; }
+});
+
+function openPay(s) {
+  const f = $("#fPay"); f.reset(); $("#dpErr").textContent = "";
+  $("#dpName").textContent = s.name; f.student_id.value = s.id; f.amount.value = s.fee || ""; f.paid_at.value = today();
+  $("#dPay").showModal();
+}
+$("#fPay").addEventListener("submit", async (e) => {
+  if (e.submitter?.value !== "save") return;
+  e.preventDefault(); const f = e.target;
+  try {
+    await api("/api/q/payment", { method: "POST", body: JSON.stringify({ student_id: f.student_id.value, amount: f.amount.value, paid_at: f.paid_at.value, note: f.note.value }) });
+    $("#dPay").close(); await load(); if (cur) showInfo(S.find((x) => x.id === cur.id));
+  } catch (err) { $("#dpErr").textContent = err.message; }
+});
+
+async function showInfo(s) {
+  if (!s) { $("#dInfo").close(); cur = null; return; }
+  cur = s;
+  $("#diName").textContent = s.name + (s.active ? "" : " (موقوف)");
+  $("#diInfo").innerHTML = `
+    <span>المستوى</span><b>${esc(s.level || "—")}</b>
+    <span>التليفون</span><b>${s.phone ? `<a href="tel:${esc(s.phone)}">${esc(s.phone)}</a>` : "—"}</b>
+    <span>اشترك امتى</span><b>${dt(s.joined_at)}</b>
+    <span>الاشتراك في الشهر</span><b>${fmt(s.fee)} ج</b>
+    <span>المفروض يدفع (${fmt(s.months)} شهر)</span><b>${fmt(s.due)} ج</b>
+    <span>دفع لحد دلوقتي</span><b style="color:var(--green)">${fmt(s.paid)} ج</b>
+    <span>فاضل عليه</span><b style="color:${s.remaining > 0 ? "var(--red)" : "var(--green)"}">${s.remaining > 0 ? fmt(s.remaining) + " ج" : "خالص ✓"}</b>
+    ${s.note ? `<span>ملاحظات</span><b>${esc(s.note)}</b>` : ""}`;
+  $("#diPays").innerHTML = "<div style='color:var(--muted);padding:8px 0'>بيحمّل الدفعات…</div>";
+  if (!$("#dInfo").open) $("#dInfo").showModal();
+  const { payments } = await api("/api/q/payments?student=" + s.id);
+  $("#diPays").innerHTML = payments.length ? "<div style='color:var(--muted);padding-top:8px'>الدفعات</div>" + payments.map((p) => `
+    <div class="pay"><div><b>${fmt(p.amount)} ج</b> <small>— ${dt(p.paid_at)}${p.note ? " · " + esc(p.note) : ""}</small></div>
+    <button class="x" data-pay="${p.id}" title="حذف الدفعة">✕</button></div>`).join("") : "<div style='color:var(--muted);padding:8px 0'>لسه مفيش دفعات</div>";
+}
+
+$("#list").addEventListener("click", (e) => { const c = e.target.closest(".st"); if (c) showInfo(S.find((x) => x.id === +c.dataset.id)); });
+$("#diPays").addEventListener("click", async (e) => {
+  const id = e.target.dataset.pay; if (!id || !confirm("تحذفي الدفعة دي؟")) return;
+  await api("/api/q/payment?id=" + id, { method: "DELETE" }); await load(); showInfo(S.find((x) => x.id === cur.id));
+});
+$("#diPay").onclick = () => openPay(cur);
+$("#diEdit").onclick = () => openStudent(cur);
+$("#diDel").onclick = async () => {
+  if (!confirm(`تحذفي ${cur.name} وكل دفعاته؟ لو هو بس مابقاش بيحضر، الأحسن «تعديل» وتعلّمي عليه «موقوف».`)) return;
+  await api("/api/q/student?id=" + cur.id, { method: "DELETE" }); $("#dInfo").close(); cur = null; await load();
+};
+$("#diClose").onclick = () => { $("#dInfo").close(); cur = null; };
+$("#addBtn").onclick = () => openStudent(null);
+$("#q").addEventListener("input", render);
+document.querySelectorAll(".chip").forEach((b) => b.onclick = () => {
+  document.querySelectorAll(".chip").forEach((x) => x.classList.toggle("on", x === b)); filter = b.dataset.f; render();
+});
+$("#logout").onclick = async () => { await fetch("/api/logout", { method: "POST", credentials: "same-origin" }); location.href = "/login"; };
+load().catch((e) => { $("#list").innerHTML = `<div class="empty">${esc(e.message)}</div>`; });
+</script>
+</body>
+</html>

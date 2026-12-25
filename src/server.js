@@ -128,6 +128,7 @@ import { runAgent } from "./agent.js";
 import { syncFinance, forgetFinance } from "./machine.js";
 import { setFinanceProject, markFinanceSynced } from "./db.js";
 import { workOn } from "./work.js";
+import * as Q from "./quran.js";
 import * as WP from "./workpage.js";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -153,7 +154,8 @@ const sessions = new Map(); // token -> { userId, pw, expiresAt }
 
 // وضع «حساب واحد»: لو SINGLE_USER_ID متحدد، الحساب ده بس هو اللي يدخل — أي حساب تاني
 // (ولوحة الأدمن كلها) مقفول، حتى لو كلمة السر صح.
-const userAllowed = (userId) => !config.singleUserId || userId === config.singleUserId;
+// حسابات «محفظة قرآن» مسموحلها تدخل حتى في وضع الحساب الواحد — بس على صفحة /quran لوحدها.
+const userAllowed = (userId) => !config.singleUserId || userId === config.singleUserId || Q.isQuran(userId);
 
 function newSession(user) {
   const token = crypto.randomBytes(24).toString("hex");
@@ -348,6 +350,15 @@ export function startServer() {
   // JSON صغيرة للـ API العادي؛ الصوت ليه parser منفصل (raw) في endpoint بتاعه
   app.use(express.json({ limit: "64kb" }));
 
+  // 📖 حساب محفظة القرآن: مسموحله صفحة /quran والـ API بتاعها بس. أي حاجة تانية في دوّنلي مقفولة عليه.
+  const QURAN_OK = /^\/(quran(\.html)?$|api\/q\/|api\/logout$|login|style\.css$|assets\/|manifest\.webmanifest$|sw\.js$)/;
+  app.use((req, res, next) => {
+    const u = sessionUser(req);
+    if (!u || !Q.isQuran(u.id) || QURAN_OK.test(req.path)) return next();
+    if (req.path.startsWith("/api/")) return res.status(403).json({ ok: false, error: "مش مسموح" });
+    return res.redirect("/quran");
+  });
+
   const secureFlag = (req) => (req.secure ? "; Secure" : "");
   const DUMMY_HASH = hashPassword(crypto.randomBytes(16).toString("hex"));
 
@@ -520,6 +531,27 @@ button,a{display:block;width:100%;box-sizing:border-box;padding:14px;border:0;bo
     if (!/^[\w.-]+$/.test(f)) return res.status(400).end();
     res.sendFile(join(process.cwd(), "data", "work-uploads", f), (err) => err && res.status(404).end());
   });
+
+  /* ===== 📖 محفظة قرآن ===== */
+  const qRun = (fn) => (req, res) => {
+    const u = sessionUser(req);
+    if (!u || !Q.isQuran(u.id)) return res.status(401).json({ ok: false });
+    try { res.json(fn(u.id, req, u) ?? { ok: true }); }
+    catch (e) { res.status(400).json({ ok: false, error: e.message || "حصلت مشكلة" }); }
+  };
+  app.get(["/quran", "/quran.html"], (req, res) => {
+    const u = sessionUser(req);
+    if (!u) return res.redirect("/login");
+    if (!Q.isQuran(u.id)) return res.redirect("/");
+    res.set("Cache-Control", "no-cache");
+    res.sendFile(join(publicDir, "quran.html"));
+  });
+  app.get("/api/q/data", qRun((o, _r, u) => ({ name: u.name || "", students: Q.listStudents(o), summary: Q.summary(o) })));
+  app.get("/api/q/payments", qRun((o, req) => ({ payments: Q.listPayments(o, req.query.student) })));
+  app.post("/api/q/student", qRun((o, req) => ({ ok: true, id: Q.saveStudent(o, req.body || {}) })));
+  app.delete("/api/q/student", qRun((o, req) => { Q.deleteStudent(o, req.query.id); }));
+  app.post("/api/q/payment", qRun((o, req) => ({ ok: true, id: Q.addPayment(o, req.body || {}) })));
+  app.delete("/api/q/payment", qRun((o, req) => { Q.deletePayment(o, req.query.id); }));
 
   app.get("/", (req, res) => {
     // الزائر الجديد يشوف صفحة الهبوط (وفيها «نزّل التطبيق») أول حاجة؛ المسجّل يدخل الداشبورد.
